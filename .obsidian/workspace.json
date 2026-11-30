@@ -11,10 +11,14 @@
             "id": "b547357690e6d1b5",
             "type": "leaf",
             "state": {
-              "type": "empty",
-              "state": {},
+              "type": "markdown",
+              "state": {
+                "file": "AI工作流/Gemini4-Argon-3D工作流/谷歌Agent搭3D场景6大工作流-完整可执行手册.md",
+                "mode": "source",
+                "source": false
+              },
               "icon": "lucide-file",
-              "title": "新标签页"
+              "title": "谷歌Agent搭3D场景6大工作流-完整可执行手册"
             }
           }
         ]
@@ -184,6 +188,9 @@
   },
   "active": "b547357690e6d1b5",
   "lastOpenFiles": [
+    "AI工作流/Gemini4-Argon-3D工作流/谷歌Agent搭3D场景6大工作流-完整可执行手册.md",
+    "AI工作流/Gemini4-Argon-3D工作流",
+    "AI工作流",
     "briefs/2026-11-30.md",
     "briefs/2026-11-29.md",
     "briefs/2026-11-28.md",
