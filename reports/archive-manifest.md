@@ -16,6 +16,7 @@ GitHub 跟踪：2224 个文件；差额是各项目自带忽略规则排除的 `
 | Pixelle-Video | `~/Documents/Codex/Pixelle-Video` | 8.7MB | AI 短视频工程 |
 | 公众号SOP监控 | `~/Documents/Codex/ops/wechat-sop-monitor` | 312KB | 公众号信号监控系统 |
 | Muse桌面项目 | `~/Documents/Codex/2026-11-04/muse-desktop-valthra-shared-muse-inbox` | 2.7MB | Muse 项目文件与验收材料 |
+| AI实时新闻自动化产线 | `~/自动化流程AI/ai-news-pipeline` | 2.6MB | AI 实时新闻 0-Token 自动化产线（SOP宪法、RSS信源、4个Python脚本、WorkBuddy洗菜技能、首轮41条简报、2套选题文案包与实证截图）；排除了交付视频 .mp4、空镜 .mp4、可再生配音 .mp3 与重复截图 |
 
 ## 统一排除项
 
@@ -34,3 +35,9 @@ GitHub 跟踪：2224 个文件；差额是各项目自带忽略规则排除的 `
 - 没有超过 10MB 的单文件
 - 已移除归档副本中的一处硬编码 DashScope 密钥，改为只从环境变量读取
 - 原始项目目录均未修改
+
+## 增量归档记录（2026-12-06）
+
+- **新增归档项目**：`projects/AI实时新闻自动化产线/`（38 个文件，约 2.6MB）
+- **原始目录**：`~/自动化流程AI/ai-news-pipeline/`（保持原样未修改，4 支成片视频与配音均保留于原位置）
+- **安全与体积校验**：0 嵌套 `.git`、0 `.env` 或密钥凭据、0 个超过 2MB 的单文件、0 个 `.mp4`/`.mp3` 交付音视频文件

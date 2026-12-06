@@ -1,0 +1,229 @@
+{
+  "default_window_hours": 24,
+  "request_timeout_seconds": 15,
+  "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  "sources": [
+    {
+      "name": "OpenAI Blog",
+      "url": "https://openai.com/news/rss.xml",
+      "category": "official_lab",
+      "priority": "S",
+      "enabled": true,
+      "max_items": 20,
+      "note": "OpenAI 官方新闻与研究发布"
+    },
+    {
+      "name": "Hugging Face Blog",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "category": "official_lab",
+      "priority": "S",
+      "enabled": true,
+      "max_items": 20,
+      "note": "开源大模型生态与工程实践一手博客"
+    },
+    {
+      "name": "Google AI Blog",
+      "url": "https://blog.google/technology/ai/rss/",
+      "category": "official_lab",
+      "priority": "S",
+      "enabled": true,
+      "max_items": 20,
+      "note": "Google Gemini 与 AI 官方动态"
+    },
+    {
+      "name": "NVIDIA Blog",
+      "url": "https://blogs.nvidia.com/feed/",
+      "category": "official_lab",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 15,
+      "note": "算力、推理芯片与企业 AI 基础设施"
+    },
+    {
+      "name": "GitHub Blog (AI & ML)",
+      "url": "https://github.blog/ai-and-ml/feed/",
+      "category": "opensource",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 15,
+      "note": "AI 编程工具、Copilot 与开源研发动态"
+    },
+    {
+      "name": "TechCrunch AI",
+      "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+      "category": "tech_media",
+      "priority": "S",
+      "enabled": true,
+      "max_items": 20,
+      "note": "硅谷 AI 投融资、产品发布与商业竞争"
+    },
+    {
+      "name": "The Verge AI",
+      "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+      "category": "tech_media",
+      "priority": "S",
+      "enabled": true,
+      "max_items": 20,
+      "note": "主流消费级 AI 产品、政策与争议事件"
+    },
+    {
+      "name": "Wired AI",
+      "url": "https://www.wired.com/feed/tag/ai/latest/rss",
+      "category": "tech_media",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 15,
+      "note": "深度行业报道与 AI 社会影响"
+    },
+    {
+      "name": "MIT Technology Review AI",
+      "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+      "category": "tech_media",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 15,
+      "note": "麻省理工科技评论 AI 深度观察"
+    },
+    {
+      "name": "The Decoder",
+      "url": "https://the-decoder.com/feed/",
+      "category": "tech_media",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 15,
+      "note": "高时效 AI 模型与实验室动向聚合"
+    },
+    {
+      "name": "MarkTechPost",
+      "url": "https://www.marktechpost.com/feed/",
+      "category": "tech_media",
+      "priority": "B",
+      "enabled": true,
+      "max_items": 15,
+      "note": "AI 论文、开源工具与研究速递"
+    },
+    {
+      "name": "Hacker News AI 热门",
+      "url": "https://hnrss.org/newest?q=AI+OR+LLM+OR+GPT+OR+Claude+OR+Gemini+OR+DeepSeek+OR+OpenAI+OR+Anthropic&points=30",
+      "category": "community_dev",
+      "priority": "S",
+      "enabled": true,
+      "max_items": 15,
+      "note": "HN 社区高赞 AI/大模型/Agent 讨论（>=30 points）"
+    },
+    {
+      "name": "GitHub Trending Python (AI筛选)",
+      "url": "https://mshibanami.github.io/GitHubTrendingRSS/daily/python.xml",
+      "category": "opensource",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 15,
+      "keywords": [
+        "ai",
+        "llm",
+        "agent",
+        "claude",
+        "gpt",
+        "model",
+        "rag",
+        "mcp",
+        "diffusion",
+        "transformer",
+        "neural",
+        "inference",
+        "deepseek",
+        "gemini",
+        "openai",
+        "anthropic",
+        "vision",
+        "tts",
+        "voice",
+        "video",
+        "ml",
+        "embedding",
+        "prompt",
+        "skill"
+      ],
+      "note": "GitHub 每日 Python 热门榜，按 AI 关键词自动筛选"
+    },
+    {
+      "name": "Simon Willison's Weblog",
+      "url": "https://simonwillison.net/atom/everything/",
+      "category": "community_dev",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 10,
+      "note": "一线 AI 工程师实战评测与工具拆解"
+    },
+    {
+      "name": "Latent Space",
+      "url": "https://www.latent.space/feed",
+      "category": "community_dev",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 15,
+      "note": "AI Engineer 圈层深度播客与技术综述"
+    },
+    {
+      "name": "Ars Technica Tech Lab (AI筛选)",
+      "url": "https://feeds.arstechnica.com/arstechnica/technology-lab",
+      "category": "tech_media",
+      "priority": "B",
+      "enabled": true,
+      "max_items": 15,
+      "keywords": [
+        "ai",
+        "llm",
+        "openai",
+        "anthropic",
+        "claude",
+        "gemini",
+        "nvidia",
+        "gpt",
+        "model",
+        "chip",
+        "gpu",
+        "deepseek",
+        "agent",
+        "machine learning"
+      ],
+      "note": "Ars Technica 硬核科技板块，按 AI/算力关键词过滤"
+    },
+    {
+      "name": "量子位 QbitAI",
+      "url": "https://www.qbitai.com/feed",
+      "category": "cn_media",
+      "priority": "A",
+      "enabled": true,
+      "max_items": 15,
+      "note": "中文 AI 一手产研资讯补充"
+    },
+    {
+      "name": "arXiv cs.AI (最新论文)",
+      "url": "https://export.arxiv.org/api/query?search_query=cat:cs.AI&sortBy=submittedDate&sortOrder=descending&max_results=15",
+      "category": "research",
+      "priority": "B",
+      "enabled": true,
+      "max_items": 10,
+      "note": "arXiv 人工智能最新提交论文（官方 Export API Atom 源）"
+    },
+    {
+      "name": "Reddit r/LocalLLaMA",
+      "url": "https://www.reddit.com/r/LocalLLaMA/.rss",
+      "category": "community_dev",
+      "priority": "A",
+      "enabled": false,
+      "max_items": 15,
+      "note": "默认关闭：当前网络直连 Reddit RSS 会触发 HTTP 429 限流；如需启用可改为自建 RSSHub 镜像地址后将 enabled 设为 true"
+    },
+    {
+      "name": "Reddit r/MachineLearning",
+      "url": "https://www.reddit.com/r/MachineLearning/.rss",
+      "category": "research",
+      "priority": "B",
+      "enabled": false,
+      "max_items": 15,
+      "note": "默认关闭：当前网络直连 Reddit RSS 会触发 HTTP 429 限流；如需启用可改为自建 RSSHub 镜像地址后将 enabled 设为 true"
+    }
+  ]
+}
