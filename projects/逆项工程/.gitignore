@@ -1,0 +1,37 @@
+# macOS
+.DS_Store
+
+# Local installed binaries & app bundles (exceed GitHub 50MB/100MB public repo limit;
+# re-install anytime via ./scripts/install-macos.sh)
+bin/
+app/
+*.app/
+*.dmg
+*.pkg
+*.msi
+*.AppImage
+*.flatpak
+*.zip
+*.tar.gz
+*.tar.zst
+
+# Rust / build caches (if built from source locally)
+target/
+**/target/
+
+# Local reverse-engineering workspaces, targets & evidence captures
+# (Drop-Box syncs to a public GitHub repo; keep targets/captures local by default)
+workspaces/*
+!workspaces/.gitkeep
+!workspaces/README.md
+*.cany/
+capture/
+checks/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
