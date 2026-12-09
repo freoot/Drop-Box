@@ -1,0 +1,25 @@
+#!/usr/bin/env zsh
+set -euo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
+export PATH="$PROJECT_DIR/bin:$HOME/.local/bin:$PATH"
+
+case "${1:-}" in
+  gui)
+    if [ ! -d "$PROJECT_DIR/app/Craft Anything.app" ]; then
+      echo "Craft Anything.app is not installed locally. Run: $PROJECT_DIR/craft install" >&2
+      exit 1
+    fi
+    exec open "$PROJECT_DIR/app/Craft Anything.app"
+    ;;
+  install)
+    exec "$PROJECT_DIR/scripts/install-macos.sh"
+    ;;
+  *)
+    if [ ! -x "$PROJECT_DIR/bin/craft-anything-cli" ]; then
+      echo "craft-anything-cli is not installed locally. Run: $PROJECT_DIR/craft install" >&2
+      exit 1
+    fi
+    exec "$PROJECT_DIR/bin/craft-anything-cli" "$@"
+    ;;
+esac

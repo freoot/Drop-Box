@@ -41,3 +41,9 @@ GitHub 跟踪：2224 个文件；差额是各项目自带忽略规则排除的 `
 - **新增归档项目**：`projects/AI实时新闻自动化产线/`（38 个文件，约 2.6MB）
 - **原始目录**：`~/自动化流程AI/ai-news-pipeline/`（保持原样未修改，4 支成片视频与配音均保留于原位置）
 - **安全与体积校验**：0 嵌套 `.git`、0 `.env` 或密钥凭据、0 个超过 2MB 的单文件、0 个 `.mp4`/`.mp3` 交付音视频文件
+
+## 增量归档记录（2026-12-09）
+
+- **新增项目**：`projects/逆项工程/`（包含 `storytold/craft-anything` `v0.7.0` 完整源码与文档及项目启动/安装脚本；本地已安装官方签名公证的 macOS Universal `bin/craft-anything-cli` 与 `app/Craft Anything.app`）
+- **上游来源**：`https://github.com/storytold/craft-anything`（tag `v0.7.0`, commit `147ae6fec8af767c5e90dc190794c2610431d52e`）
+- **安全与体积校验**：0 嵌套 `.git`、0 `.env` 或密钥凭据、Git 跟踪单文件最大 < 1MB（大体积本地二进制 `bin/`、`app/` 及逆向运行工作目录 `workspaces/*` 已由 `.gitignore` 排除公开推送）
