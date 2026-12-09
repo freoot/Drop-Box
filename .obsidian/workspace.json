@@ -245,6 +245,8 @@
   },
   "active": "3994f11f197e8876",
   "lastOpenFiles": [
+    "projects/逆项工程/workspaces",
+    "projects/逆项工程/scripts",
     "projects/逆项工程",
     "briefs/2026-12-09.md",
     "briefs/2026-12-08.md",
@@ -281,8 +283,6 @@
     "projects/AI实时新闻自动化产线/scripts/tts_sync.py",
     "projects/AI实时新闻自动化产线/scripts/make_cards.py",
     "projects/AI实时新闻自动化产线/scripts/fetch_rss.py",
-    "projects/AI实时新闻自动化产线/scripts/build_video.py",
-    "projects/AI实时新闻自动化产线/05_ready_to_publish/2026-11-28_openai_sues_apple",
     "projects/AI实时新闻自动化产线/01_raw_inbox/2026-11-28_raw.md",
     "projects/AI实时新闻自动化产线/news_history.md",
     "projects/AI实时新闻自动化产线/SOP.md",
