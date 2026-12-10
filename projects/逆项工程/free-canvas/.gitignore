@@ -1,0 +1,19 @@
+# Dependencies & build outputs (never push >50MB binaries to public Drop-Box repo)
+node_modules/
+dist/
+release/
+*.exe
+*.dmg
+*.pkg
+*.msi
+*.zip
+*.tar.gz
+*.blockmap
+
+# OS & logs
+.DS_Store
+*.log
+
+# Local secrets
+.env
+.env.*

@@ -245,6 +245,13 @@
   },
   "active": "3994f11f197e8876",
   "lastOpenFiles": [
+    "projects/逆项工程/free-canvas/index.html",
+    "projects/逆项工程/free-canvas/vite.config.ts",
+    "projects/逆项工程/free-canvas/tsconfig.json",
+    "projects/逆项工程/free-canvas/package.json",
+    "projects/逆项工程/free-canvas/src",
+    "projects/逆项工程/free-canvas/electron",
+    "projects/逆项工程/free-canvas",
     "briefs/2026-12-10.md",
     "projects/逆项工程/README.md",
     "projects/逆项工程/workspaces/README.md",
@@ -252,12 +259,6 @@
     "projects/逆项工程/scripts/install-macos.sh",
     "projects/逆项工程/craft-anything/vendor/winit/src/platform_impl/linux/wayland/seat/text_input/mod.rs",
     "projects/逆项工程/craft-anything/vendor/winit/src/platform_impl/linux/wayland/seat/pointer/relative_pointer.rs",
-    "projects/逆项工程/craft-anything/vendor/winit/src/platform_impl/linux/wayland/seat/touch/mod.rs",
-    "projects/逆项工程/craft-anything/vendor/winit/src/platform_impl/linux/wayland/seat/pointer/mod.rs",
-    "projects/逆项工程/craft-anything/vendor/winit/src/platform_impl/linux/wayland/seat/keyboard/mod.rs",
-    "projects/逆项工程/craft-anything/vendor/winit/src/platform_impl/linux/x11/util/xmodmap.rs",
-    "projects/逆项工程/craft-anything/vendor/winit/src/platform_impl/linux/x11/util/wm.rs",
-    "projects/逆项工程/craft-anything/vendor/winit/src/platform_impl/linux/x11/util/window_property.rs",
     "projects/逆项工程/craft-anything/assets/app-icon/hicolor/scalable/apps/ai.storyteller.craft-anything.svg",
     "projects/逆项工程/craft-anything/assets/app-icon/hicolor/64x64/apps/ai.storyteller.craft-anything.png",
     "projects/逆项工程/craft-anything/assets/app-icon/hicolor/512x512/apps/ai.storyteller.craft-anything.png",
@@ -289,7 +290,6 @@
     "projects/逆项工程/craft-anything/vendor/winit/src/changelog/v0.13.md",
     "projects/逆项工程/craft-anything/vendor/winit/src/changelog/v0.12.md",
     "projects/逆项工程/craft-anything/vendor/winit/src/changelog/v0.11.md",
-    "projects/逆项工程/craft-anything/vendor/winit/src/changelog/unreleased.md",
     "projects/逆项工程/craft-anything/vendor/winit/examples/data/icon.png"
   ]
 }
