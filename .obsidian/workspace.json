@@ -245,6 +245,7 @@
   },
   "active": "3994f11f197e8876",
   "lastOpenFiles": [
+    "briefs/2026-12-10.md",
     "projects/逆项工程/README.md",
     "projects/逆项工程/workspaces/README.md",
     "projects/逆项工程/craft",
@@ -289,7 +290,6 @@
     "projects/逆项工程/craft-anything/vendor/winit/src/changelog/v0.12.md",
     "projects/逆项工程/craft-anything/vendor/winit/src/changelog/v0.11.md",
     "projects/逆项工程/craft-anything/vendor/winit/src/changelog/unreleased.md",
-    "projects/逆项工程/craft-anything/vendor/winit/src/changelog/v0.10.md",
     "projects/逆项工程/craft-anything/vendor/winit/examples/data/icon.png"
   ]
 }
