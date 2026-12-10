@@ -245,6 +245,7 @@
   },
   "active": "3994f11f197e8876",
   "lastOpenFiles": [
+    "reports/freecanvas-grok-qa-report.md",
     "inbox/grok-bot-freecanvas-test-plan.md",
     "projects/逆项工程/free-canvas/README.md",
     "projects/逆项工程/free-canvas/release/mac-arm64/FreeCanvas.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/zh_TW_NEUTER.lproj/locale.pak",
@@ -280,7 +281,6 @@
     "projects/逆项工程/free-canvas/node_modules/@electron/notarize/node_modules/fs-extra/CHANGELOG.md",
     "projects/逆项工程/free-canvas/node_modules/@electron/universal/node_modules/brace-expansion/README.md",
     "projects/逆项工程/free-canvas/node_modules/@malept/flatpak-bundler/node_modules/fs-extra/README.md",
-    "projects/逆项工程/free-canvas/node_modules/@malept/flatpak-bundler/node_modules/fs-extra/CHANGELOG.md",
     "projects/逆项工程/free-canvas/node_modules/electron-winstaller/resources/install-spinner.gif",
     "projects/逆项工程/free-canvas/node_modules/app-builder-lib/templates/icons/proton-native/linux/64x64.png",
     "projects/逆项工程/free-canvas/node_modules/app-builder-lib/templates/icons/proton-native/linux/512x512.png",
