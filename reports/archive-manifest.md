@@ -47,3 +47,9 @@ GitHub 跟踪：2224 个文件；差额是各项目自带忽略规则排除的 `
 - **新增项目**：`projects/逆项工程/`（包含 `storytold/craft-anything` `v0.7.0` 完整源码与文档及项目启动/安装脚本；本地已安装官方签名公证的 macOS Universal `bin/craft-anything-cli` 与 `app/Craft Anything.app`）
 - **上游来源**：`https://github.com/storytold/craft-anything`（tag `v0.7.0`, commit `147ae6fec8af767c5e90dc190794c2610431d52e`）
 - **安全与体积校验**：0 嵌套 `.git`、0 `.env` 或密钥凭据、Git 跟踪单文件最大 < 1MB（大体积本地二进制 `bin/`、`app/` 及逆向运行工作目录 `workspaces/*` 已由 `.gitignore` 排除公开推送）
+
+## 增量归档记录（2026-12-10）
+
+- **新增净室自研应用**：`projects/逆项工程/free-canvas/`（FreeCanvas 自由无限画布桌面端源码，支持多标签画布、节点工作流 DAG、Ref2VA 多参考图生视频、剧本分镜拆解、画笔涂鸦标注、ComfyUI / OpenAI 兼容接口接入及 Windows NSIS/Portable `.exe` 打包）
+- **协作测试单**：`inbox/grok-bot-freecanvas-test-plan.md`（供 Grok Bot 在 Windows 实机验收 `.exe` 安装包与 10 项核心功能）
+- **安全与体积校验**：`node_modules/`、`dist/`、`release/`、`*.exe` 与 `*.app` 均已由 `free-canvas/.gitignore` 排除公开推送；Windows 安装产物仅保留于本机 `projects/逆项工程/free-canvas/release/`

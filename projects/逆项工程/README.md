@@ -10,6 +10,7 @@ projects/逆项工程/
 ├── bin/craft-anything-cli     # 已安装的官方 macOS Universal 命令行工具（Git 忽略）
 ├── app/Craft Anything.app     # 已安装的官方 macOS Universal 桌面工作台（Git 忽略）
 ├── craft-anything/            # storytold/craft-anything v0.7.0 完整源码与文档（已移除 .git）
+├── free-canvas/               # 净室自研 FreeCanvas 自由无限画布桌面应用与 Windows .exe 打包工程
 ├── scripts/install-macos.sh   # 可复现的官方 macOS 二进制下载、校验与安装脚本
 └── workspaces/                # 后续逆向工程目标与分析结果工作目录（内容默认 Git 忽略）
 ```
