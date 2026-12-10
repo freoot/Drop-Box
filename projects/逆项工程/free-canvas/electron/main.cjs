@@ -390,9 +390,9 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   const smokeErrors = [];
-  mainWindow.webContents.on('console-message', (arg1, arg2, arg3) => {
-    const level = typeof arg1 === 'object' && arg1 !== null && 'level' in arg1 ? arg1.level : arg2;
-    const msg = typeof arg1 === 'object' && arg1 !== null && 'message' in arg1 ? arg1.message : arg3;
+  mainWindow.webContents.on('console-message', (event) => {
+    const level = event?.level;
+    const msg = event?.message;
     if (level === 'error' || level === 3) {
       smokeErrors.push(String(msg));
     }

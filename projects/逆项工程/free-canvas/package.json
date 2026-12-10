@@ -8,8 +8,8 @@
   "scripts": {
     "dev": "vite",
     "build:web": "tsc --noEmit && vite build",
-    "start": "npm run build:web && electron .",
-    "smoke": "npm run build:web && FREECANVAS_SMOKE_TEST=1 electron .",
+    "start": "npm run build:web && node electron/run-electron.cjs",
+    "smoke": "npm run build:web && FREECANVAS_SMOKE_TEST=1 node electron/run-electron.cjs",
     "test": "vitest run",
     "dist:win": "npm run build:web && electron-builder --win nsis portable --x64 --publish never",
     "dist:mac": "npm run build:web && electron-builder --mac dir --publish never"
