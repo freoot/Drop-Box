@@ -1,0 +1,34 @@
+---
+tags:
+  - ai-skills
+  - caveman
+  - agent-rules
+source: https://github.com/JuliusBrussee/caveman
+version: 5.1.0
+updated: 2026-12-11
+---
+
+# Caveman 共享技能库
+
+本目录收录来自 [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) (`v5.1.0`) 的共享 Agent 技能。所有访问 `Drop-Box`（本地或通过 GitHub）的 AI Agent，按根目录 [AGENTS.md](../AGENTS.md) 约定默认执行 `caveman` 技能。
+
+## 核心语音模式
+
+- [[skills/caveman/SKILL|caveman]] — 默认模式：直击结论、去除寒暄套话，代码/路径/命令/数字/报错逐字保留（`/caveman`）
+- [[skills/ultracave/SKILL|ultracave]] — 极致精简片段模式，每条事实只写一次（`/ultracave`）
+- [[skills/megacave/SKILL|megacave]] — 文言文精简模式（`/megacave`）
+- [[skills/caveman-help/SKILL|caveman-help]] — 技能与指令速查卡（`/caveman-help`）
+
+> 退出压缩模式：直接对 Agent 说 `stop caveman` 或 `normal mode`。  
+> 边界规则：写入代码、注释、提交信息、PR、文档（含本库笔记与报告）、安全警告与不可逆确认时，自动恢复正常完整书面语（Auto-Clarity / Boundaries）。
+
+## 协作与工程技能
+
+- [[skills/caveman-commit/SKILL|caveman-commit]] — 极简 Conventional Commits 提交信息
+- [[skills/caveman-review/SKILL|caveman-review]] — 单行定位问题的代码审查
+- [[skills/caveman-compress/SKILL|caveman-compress]] — 压缩 `CLAUDE.md` / 记忆文件并保留备份
+- [[skills/caveman-stats/SKILL|caveman-stats]] — 查看输出与缓存命中 token 统计
+- [[skills/caveman-explore/SKILL|caveman-explore]] — 只读代码库定位探索
+- [[skills/cavecrew/SKILL|cavecrew]] — 调查/构建/审查子代理协作规范
+- [[skills/caveman-setup/SKILL|caveman-setup]] / [[skills/caveman-discover/SKILL|caveman-discover]] / [[skills/caveman-learn/SKILL|caveman-learn]] / [[skills/caveman-manage/SKILL|caveman-manage]] / [[skills/caveman-optimize/SKILL|caveman-optimize]] / [[skills/caveman-evidence-review/SKILL|caveman-evidence-review]] — Caveman 工作流发现与优化技能
+- [[skills/investigate-first/SKILL|investigate-first]] / [[skills/lean-build/SKILL|lean-build]] / [[skills/safe-refactor/SKILL|safe-refactor]] / [[skills/surgical-patch/SKILL|surgical-patch]] / [[skills/migration/SKILL|migration]] / [[skills/verify-and-stop/SKILL|verify-and-stop]] — 通用工程工作流技能
