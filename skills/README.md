@@ -2,17 +2,20 @@
 tags:
   - ai-skills
   - caveman
+  - design-taste-frontend
+  - taste-skill
   - agent-rules
-source: https://github.com/JuliusBrussee/caveman
-version: 5.1.0
+sources:
+  - https://github.com/JuliusBrussee/caveman
+  - https://github.com/Leonxlnx/taste-skill
 updated: 2026-12-11
 ---
 
-# Caveman 共享技能库
+# Drop-Box 共享技能库
 
-本目录收录来自 [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) (`v5.1.0`) 的共享 Agent 技能。所有访问 `Drop-Box`（本地或通过 GitHub）的 AI Agent，按根目录 [AGENTS.md](../AGENTS.md) 约定默认执行 `caveman` 技能。
+本目录收录多 Agent 协作共享技能，所有访问 `Drop-Box`（本机或通过 GitHub）的 AI Agent 均应按根目录 [AGENTS.md](../AGENTS.md) 约定自动发现并执行对应技能。
 
-## 核心语音模式
+## 1. Caveman（通用默认执行，v5.1.0）
 
 - [[skills/caveman/SKILL|caveman]] — 默认模式：直击结论、去除寒暄套话，代码/路径/命令/数字/报错逐字保留（`/caveman`）
 - [[skills/ultracave/SKILL|ultracave]] — 极致精简片段模式，每条事实只写一次（`/ultracave`）
@@ -22,7 +25,7 @@ updated: 2026-12-11
 > 退出压缩模式：直接对 Agent 说 `stop caveman` 或 `normal mode`。  
 > 边界规则：写入代码、注释、提交信息、PR、文档（含本库笔记与报告）、安全警告与不可逆确认时，自动恢复正常完整书面语（Auto-Clarity / Boundaries）。
 
-## 协作与工程技能
+### Caveman 协作与工程技能
 
 - [[skills/caveman-commit/SKILL|caveman-commit]] — 极简 Conventional Commits 提交信息
 - [[skills/caveman-review/SKILL|caveman-review]] — 单行定位问题的代码审查
@@ -32,3 +35,8 @@ updated: 2026-12-11
 - [[skills/cavecrew/SKILL|cavecrew]] — 调查/构建/审查子代理协作规范
 - [[skills/caveman-setup/SKILL|caveman-setup]] / [[skills/caveman-discover/SKILL|caveman-discover]] / [[skills/caveman-learn/SKILL|caveman-learn]] / [[skills/caveman-manage/SKILL|caveman-manage]] / [[skills/caveman-optimize/SKILL|caveman-optimize]] / [[skills/caveman-evidence-review/SKILL|caveman-evidence-review]] — Caveman 工作流发现与优化技能
 - [[skills/investigate-first/SKILL|investigate-first]] / [[skills/lean-build/SKILL|lean-build]] / [[skills/safe-refactor/SKILL|safe-refactor]] / [[skills/surgical-patch/SKILL|surgical-patch]] / [[skills/migration/SKILL|migration]] / [[skills/verify-and-stop/SKILL|verify-and-stop]] — 通用工程工作流技能
+
+## 2. Taste Skill（前端 / 网站设计默认执行，v2.5.1）
+
+- [[skills/design-taste-frontend/SKILL|design-taste-frontend]] — 官网、落地页、SaaS/产品页与前端 UI 设计、搭建、重构及浏览器视觉一致性检查技能
+- [[skills/design-taste-frontend/README|使用说明与本机路径]] — 含本机完整工具包路径（`/Users/user/.agents/skills/design-taste-frontend`）及 `references/` 索引说明

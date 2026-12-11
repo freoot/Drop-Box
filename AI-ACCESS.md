@@ -4,7 +4,7 @@
 - 项目归档：`projects/`
 - 归档清单：`reports/archive-manifest.md`
 - 各工具状态：`reports/ai-access-status.md`
-- 共享技能：`skills/`（默认执行 `skills/caveman/SKILL.md`）
+- 共享技能：`skills/`（通用默认执行 `skills/caveman/SKILL.md`；前端/网页设计任务默认执行 `skills/design-taste-frontend/SKILL.md`）
 - 必读协作规则：`AGENTS.md`
 - GitHub：https://github.com/freoot/Drop-Box
 

@@ -30,10 +30,11 @@
 
 改动后检查文件清单和 `git status`。需要立即验证时可执行一次现有同步脚本；不要默认启动多个同步循环。
 
-## 共享技能与默认执行（Caveman）
+## 共享技能与默认执行
 
 - 共享技能目录：`skills/`（索引见 `skills/README.md`）。
 - 所有访问本库的 AI Agent（含本机与云端 GitHub 接入），开始会话或执行任务时默认读取并执行 `skills/caveman/SKILL.md`（需要切换强度可用 `/ultracave` 或 `/megacave`）。
+- 凡涉及网站、落地页、官网或前端 UI 设计、搭建、重构与审查任务，默认读取并执行 `design-taste-frontend` 技能（本机完整工具包与脚本位于 `/Users/user/.agents/skills/design-taste-frontend`，库内完整规范与参考见 `skills/design-taste-frontend/SKILL.md` 与 `skills/design-taste-frontend/references/`）。
 - 遵循 Caveman 边界与清晰度原则：代码、注释、提交信息、PR、正式文档/笔记/报告、安全警告与不可逆操作确认保持正常完整书面语；对话回复与状态汇报采用极简 Caveman 风格。用户说 `stop caveman` 或 `normal mode` 时即停止。
 
 <!-- caveman-begin -->
