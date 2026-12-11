@@ -37,6 +37,7 @@
 - 每次开工先读 AGENTS.md
 - 访问本库时默认读取并执行 skills/caveman/SKILL.md（遵循 AGENTS.md 中的 Caveman 规则；说 "stop caveman" 可恢复常规模式）
 - 涉及网站、落地页、官网或前端 UI 设计/重构/审查任务时，默认读取并执行 skills/design-taste-frontend/SKILL.md（本机完整资产与脚本位于 ~/.agents/skills/design-taste-frontend）
+- 记忆读写与上下文管理默认遵循 skills/state-knowledge-memory/SKILL.md：开工仅加载精简 KNOWLEDGE.md + STATE.md（状态覆写、知识确认后沉淀），长文档与 reports/ 按需读取
 - 新产出放 inbox/，项目放 projects/<名称>/
 - 这是公开仓库：绝不写入密钥、.env、令牌、Cookie、私钥、账号数据
 - 不删除或覆盖其他 AI 的文件，不新建同步任务，不 force push

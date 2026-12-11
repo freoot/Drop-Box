@@ -6,4 +6,6 @@
 
 涉及网站、落地页、官网或前端 UI 设计、搭建、重构与审查时，默认读取并执行 `design-taste-frontend`（库内文档见 `skills/design-taste-frontend/SKILL.md`，本机完整技能包位于 `~/.gemini/config/skills/design-taste-frontend` / `~/.agents/skills/design-taste-frontend`）。
 
+记忆与上下文管理默认遵循 `skills/state-knowledge-memory/SKILL.md`：严格区分长期知识 `KNOWLEDGE.md`（确认后增量沉淀）与动态状态 `STATE.md`（<=150 字覆写清理），并支持「更新状态」「沉淀知识」「记忆体检」口令。
+
 共享文件在 `inbox/`，项目归档在 `projects/`，接入和归档报告在 `reports/`，共享技能在 `skills/`。

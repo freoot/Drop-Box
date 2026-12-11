@@ -20,3 +20,13 @@ Auto-Clarity: plain prose for security warnings, irreversible actions, step orde
 Boundaries: code, comments, commits, PRs, docs written normal; existing comments kept unless asked.
 Floor: code, commands, paths, numbers and error strings verbatim; never drop not/never/no/only.
 <!-- caveman-end -->
+
+<!-- memory-rules-begin -->
+## 记忆管理规范（State vs Knowledge）
+
+读取、引用或维护本工作区记忆时，遵守 `skills/state-knowledge-memory/SKILL.md`：
+- `KNOWLEDGE.md`（长期知识）：仅存经验证的稳定规则与事实，提炼后（<=2 句/条）以 `[建议写入 Knowledge]：{内容}` 确认后再写入。
+- `STATE.md`（动态状态）：仅存 <=150 字当前焦点快照，任务变更或完成时直接覆写清理；历史报告归入 `reports/` 按需读取。
+- 冲突裁决：当前对话最新指令 > `STATE.md` > `KNOWLEDGE.md`；禁止记录流水账或私人敏感信息。
+- 快捷口令：支持「更新状态」「沉淀知识」「记忆体检」。
+<!-- memory-rules-end -->

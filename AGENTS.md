@@ -7,6 +7,7 @@
 - 本地根目录：`/Users/user/Obsidian/Drop-Box`
 - 远端：`https://github.com/freoot/Drop-Box`
 - 共享文件放入 `inbox/`；项目放入 `projects/<项目名>/`；清单和检查报告放入 `reports/`。
+- 长期知识记录于 `KNOWLEDGE.md`（增量沉淀）；当前动态焦点记录于 `STATE.md`（覆写清理）；历史报告归档于 `reports/`（按需读取）。
 - 开始工作前读取 `README.md` 和相关项目自己的说明文件。
 
 ## 协作约定
@@ -35,6 +36,7 @@
 - 共享技能目录：`skills/`（索引见 `skills/README.md`）。
 - 所有访问本库的 AI Agent（含本机与云端 GitHub 接入），开始会话或执行任务时默认读取并执行 `skills/caveman/SKILL.md`（需要切换强度可用 `/ultracave` 或 `/megacave`）。
 - 凡涉及网站、落地页、官网或前端 UI 设计、搭建、重构与审查任务，默认读取并执行 `design-taste-frontend` 技能（本机完整工具包与脚本位于 `/Users/user/.agents/skills/design-taste-frontend`，库内完整规范与参考见 `skills/design-taste-frontend/SKILL.md` 与 `skills/design-taste-frontend/references/`）。
+- 记忆读写、上下文维护与新旧信息裁决默认读取并执行 `skills/state-knowledge-memory/SKILL.md`：按需加载 `KNOWLEDGE.md` + `STATE.md`，冲突按「当前对话最新指令 > `STATE.md` > `KNOWLEDGE.md`」裁决，并支持「更新状态」「沉淀知识」「记忆体检」口令。
 - 遵循 Caveman 边界与清晰度原则：代码、注释、提交信息、PR、正式文档/笔记/报告、安全警告与不可逆操作确认保持正常完整书面语；对话回复与状态汇报采用极简 Caveman 风格。用户说 `stop caveman` 或 `normal mode` 时即停止。
 
 <!-- caveman-begin -->
@@ -59,3 +61,12 @@ Auto-Clarity: plain prose for security warnings, irreversible actions, step orde
 Boundaries: code, comments, commits, PRs, docs written normal; existing comments kept unless asked.
 Floor: code, commands, paths, numbers and error strings verbatim; never drop not/never/no/only.
 <!-- caveman-end -->
+
+<!-- memory-rules-begin -->
+## 记忆与上下文管理规则（State vs Knowledge）
+
+- 分类与更新：`KNOWLEDGE.md`（长期知识）仅存经验证的稳定规则与事实，提炼后确认写入（<=2 句/条）；`STATE.md`（动态状态）仅存当前焦点快照（<=150 字），任务变更或完结时直接覆写清理；`reports/` 为冷归档，按需读取不默认全量加载。
+- 冲突裁决优先级：当前对话最新指令 > `STATE.md` > `KNOWLEDGE.md`；发现旧记忆冲突时以新指令为准，并主动提示更新或清理旧记录。
+- 禁止流水账：不记录一次性闲聊、已解决报错过程或被否决草稿细节；写入 `KNOWLEDGE.md` 前须先输出 `[建议写入 Knowledge]：{提炼后的规则内容}` 请用户确认。
+- 快捷口令：输入「更新状态」输出 <=150 字覆写快照；输入「沉淀知识」提炼可复用规则待确认后追加；输入「记忆体检」列出过时、冲突或冗余清理清单。
+<!-- memory-rules-end -->

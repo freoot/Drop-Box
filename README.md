@@ -9,10 +9,12 @@
 
 ## 目录
 
+- `KNOWLEDGE.md`：长期知识库（经验证的稳定规则、偏好与长期事实，确认后增量沉淀）。
+- `STATE.md`：当前状态板（当前焦点与下一步行动快照，覆写清理，不超过 150 字）。
 - `inbox/`：用户或任意 AI 投放的共享文件。其他 AI 从这里读取。
 - `projects/`：旧项目及持续项目的归档，每个项目一个独立目录。
-- `reports/`：接入状态、归档清单和安全检查结果。
-- `skills/`：共享 AI Agent 技能（通用默认执行 `skills/caveman/SKILL.md`；前端与网页设计任务默认执行 `skills/design-taste-frontend/SKILL.md`）。
+- `reports/`：接入状态、归档清单和安全检查结果（冷归档，按需读取）。
+- `skills/`：共享 AI Agent 技能（通用默认执行 `skills/caveman/SKILL.md`；前端与网页设计任务默认执行 `skills/design-taste-frontend/SKILL.md`；记忆与上下文维护默认执行 `skills/state-knowledge-memory/SKILL.md`）。
 - `AGENTS.md`：所有 AI 必须遵守的协作规则。
 
 ## 使用方式

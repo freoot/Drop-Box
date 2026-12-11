@@ -4,6 +4,7 @@ tags:
   - caveman
   - design-taste-frontend
   - taste-skill
+  - state-knowledge-memory
   - agent-rules
 sources:
   - https://github.com/JuliusBrussee/caveman
@@ -40,3 +41,9 @@ updated: 2026-12-11
 
 - [[skills/design-taste-frontend/SKILL|design-taste-frontend]] — 官网、落地页、SaaS/产品页与前端 UI 设计、搭建、重构及浏览器视觉一致性检查技能
 - [[skills/design-taste-frontend/README|使用说明与本机路径]] — 含本机完整工具包路径（`/Users/user/.agents/skills/design-taste-frontend`）及 `references/` 索引说明
+
+## 3. State-Knowledge Memory（记忆防污染与状态/知识分家，默认执行）
+
+- [[skills/state-knowledge-memory/SKILL|state-knowledge-memory]] — 严格隔离长期知识（`KNOWLEDGE.md` / `长期事实/`）与动态状态（`STATE.md` / `当前状态/`），含三级冲突裁决与「更新状态 / 沉淀知识 / 记忆体检」口令
+- [[skills/state-knowledge-memory/README|使用说明与目录映射]] — 含本机安装路径、跨工具软链接及项目/私人库目录映射
+- [[skills/state-knowledge-memory/templates/SYSTEM-MEMORY-RULES|System Memory Rules 通用提示词模板]] — 可直接复制到 Claude Projects、ChatGPT Custom Instructions 或 Cursor 的系统规则全文
