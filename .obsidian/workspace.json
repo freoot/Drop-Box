@@ -245,6 +245,7 @@
   },
   "active": "3994f11f197e8876",
   "lastOpenFiles": [
+    "GEMINI.md",
     "skills/README.md",
     "skills/verify-and-stop/agents/openai.yaml",
     "skills/verify-and-stop/agents",
@@ -280,7 +281,6 @@
     "skills/caveman-help/SKILL.md",
     "skills/caveman-help/README.md",
     "skills/caveman-explore/SKILL.md",
-    "skills/caveman-evidence-review/SKILL.md",
     "projects/逆项工程/free-canvas/node_modules/electron-winstaller/resources/install-spinner.gif",
     "projects/逆项工程/free-canvas/node_modules/app-builder-lib/templates/icons/proton-native/linux/64x64.png",
     "projects/逆项工程/free-canvas/node_modules/app-builder-lib/templates/icons/proton-native/linux/512x512.png",

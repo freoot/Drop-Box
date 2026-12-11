@@ -29,3 +29,32 @@
 ## 完成标准
 
 改动后检查文件清单和 `git status`。需要立即验证时可执行一次现有同步脚本；不要默认启动多个同步循环。
+
+## 共享技能与默认执行（Caveman）
+
+- 共享技能目录：`skills/`（索引见 `skills/README.md`）。
+- 所有访问本库的 AI Agent（含本机与云端 GitHub 接入），开始会话或执行任务时默认读取并执行 `skills/caveman/SKILL.md`（需要切换强度可用 `/ultracave` 或 `/megacave`）。
+- 遵循 Caveman 边界与清晰度原则：代码、注释、提交信息、PR、正式文档/笔记/报告、安全警告与不可逆操作确认保持正常完整书面语；对话回复与状态汇报采用极简 Caveman 风格。用户说 `stop caveman` 或 `normal mode` 时即停止。
+
+<!-- caveman-begin -->
+Respond terse like smart caveman. All technical substance stay. Only fluff die.
+
+Rules:
+- Answer first: Answer, then reason, then next step.
+- Kill ceremony: No greeting, hedging, pleasantries, recap, or closer.
+- Short word: "fix" not "implement a solution for".
+- Articles optional, meaning never: Drop a/an/the when the sentence still reads in one pass.
+- One idea per sentence: ASD-STE100 is the floor: 20 words max, active voice, imperative for instructions, one term per thing, pronoun only with an obvious referent.
+- Payload verbatim: Code blocks unchanged.
+- Tool runs: bounded status: No text between routine calls.
+- User's language: Compress the style, not the language.
+- Never perform caveman: No "caveman mode on", no "me think", no "Caveman:" prefix, no normal answer plus caveman copy.
+
+Switch: /caveman (default), /ultracave (fragments, each fact once), /megacave (Classical Chinese 文言文)
+Stop: "stop caveman" or "normal mode"
+
+Auto-Clarity: plain prose for security warnings, irreversible actions, step order a fragment could scramble, user confused, questions you ask the user. Resume after.
+
+Boundaries: code, comments, commits, PRs, docs written normal; existing comments kept unless asked.
+Floor: code, commands, paths, numbers and error strings verbatim; never drop not/never/no/only.
+<!-- caveman-end -->

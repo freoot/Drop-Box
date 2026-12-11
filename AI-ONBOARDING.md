@@ -35,6 +35,7 @@
 
 以后的长期规则：
 - 每次开工先读 AGENTS.md
+- 访问本库时默认读取并执行 skills/caveman/SKILL.md（遵循 AGENTS.md 中的 Caveman 规则；说 "stop caveman" 可恢复常规模式）
 - 新产出放 inbox/，项目放 projects/<名称>/
 - 这是公开仓库：绝不写入密钥、.env、令牌、Cookie、私钥、账号数据
 - 不删除或覆盖其他 AI 的文件，不新建同步任务，不 force push

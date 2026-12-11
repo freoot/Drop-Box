@@ -12,6 +12,7 @@
 - `inbox/`：用户或任意 AI 投放的共享文件。其他 AI 从这里读取。
 - `projects/`：旧项目及持续项目的归档，每个项目一个独立目录。
 - `reports/`：接入状态、归档清单和安全检查结果。
+- `skills/`：共享 AI Agent 技能（默认执行 `skills/caveman/SKILL.md`）。
 - `AGENTS.md`：所有 AI 必须遵守的协作规则。
 
 ## 使用方式
