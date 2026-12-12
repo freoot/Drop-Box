@@ -245,6 +245,7 @@
   },
   "active": "3994f11f197e8876",
   "lastOpenFiles": [
+    "briefs/2026-12-12.md",
     "STATE.md",
     "KNOWLEDGE.md",
     "skills/state-knowledge-memory/templates/KNOWLEDGE.template.md",
@@ -272,7 +273,6 @@
     "skills/design-taste-frontend/references/effects-creative.md",
     "skills/design-taste-frontend/references/diagrams.md",
     "skills/design-taste-frontend/references/copy.md",
-    "skills/design-taste-frontend/references/copy-voice.md",
     "skills/design-taste-frontend/references",
     "skills/design-taste-frontend",
     "skills/verify-and-stop/agents/openai.yaml",
