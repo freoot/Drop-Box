@@ -8,4 +8,6 @@
 
 记忆与上下文管理默认遵循 `skills/state-knowledge-memory/SKILL.md`：严格区分长期知识 `KNOWLEDGE.md`（确认后增量沉淀）与动态状态 `STATE.md`（<=150 字覆写清理），并支持「更新状态」「沉淀知识」「记忆体检」口令。
 
+做游戏或游戏开发相关任务（引擎代码、玩法、美术、UI、音频、关卡、AI、性能、原型、game jam、Steam/itch.io 发布、GDD 等）时，优先调用 gamedev 技能：先读取 `skills/router/SKILL.md`，再按它的路由读取 `skills/<技能名>/SKILL.md` 执行（本机主目录 `~/.agents/skills/<技能名>/`，索引见 `skills/README.md` 第 4 节）。For any game-development task, load the `router` skill first and follow the skill it points to.
+
 共享文件在 `inbox/`，项目归档在 `projects/`，接入和归档报告在 `reports/`，共享技能在 `skills/`。

@@ -38,6 +38,7 @@
 - 凡涉及网站、落地页、官网或前端 UI 设计、搭建、重构与审查任务，默认读取并执行 `design-taste-frontend` 技能（本机完整工具包与脚本位于 `/Users/user/.agents/skills/design-taste-frontend`，库内完整规范与参考见 `skills/design-taste-frontend/SKILL.md` 与 `skills/design-taste-frontend/references/`）。
 - 记忆读写、上下文维护与新旧信息裁决默认读取并执行 `skills/state-knowledge-memory/SKILL.md`：按需加载 `KNOWLEDGE.md` + `STATE.md`，冲突按「当前对话最新指令 > `STATE.md` > `KNOWLEDGE.md`」裁决，并支持「更新状态」「沉淀知识」「记忆体检」口令。
 - 遵循 Caveman 边界与清晰度原则：代码、注释、提交信息、PR、正式文档/笔记/报告、安全警告与不可逆操作确认保持正常完整书面语；对话回复与状态汇报采用极简 Caveman 风格。用户说 `stop caveman` 或 `normal mode` 时即停止。
+- 游戏开发任务（引擎代码、玩法、美术、UI、音频、关卡、AI、性能、原型、game jam、Steam/itch.io 发布、GDD 等）优先调用 gamedev 技能：先读取 `skills/router/SKILL.md` 主路由，再按它路由到对应技能并读取 `skills/<技能名>/SKILL.md` 执行。技能来源 `https://github.com/gamedev-skills/awesome-gamedev-agent-skills`（Apache-2.0，82 个技能 + `router`），完整索引见 `skills/README.md` 第 4 节，本机主目录为 `~/.agents/skills/<技能名>/`。For any game-development task, load the `router` skill first and follow the skill it points to.
 
 ## GPT-6.3 Astra 模型开关与执行三条
 
