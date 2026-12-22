@@ -1,0 +1,59 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+
+const SRC = process.argv[2];
+const OUT = process.argv[3];
+const ctx = { window: {} };
+vm.createContext(ctx);
+for (const f of ['data/shuihu.js', 'data/journey.js', 'data/hero-stories.js']) {
+  vm.runInContext(fs.readFileSync(path.join(SRC, f), 'utf8'), ctx, { filename: f });
+}
+const D = ctx.window.SHUIHU_DATA;
+const J = ctx.window.SHUIHU_JOURNEY;
+const S = ctx.window.SHUIHU_STORIES || {};
+
+const QMAP = { 1:'songjiang', 3:'wuyong', 4:'gongsunsheng', 6:'linchong', 9:'huarong', 13:'luzhishen',
+  14:'wusong', 22:'likui', 30:'zhangshun', 36:'yanqing', 37:'zhuwu', 59:'husanniang' };
+
+const slimSkill = (s) => ({
+  name: s.name, target: s.target, range: s.range, description: s.description,
+  e: { type: s.effect.type, mult: s.effect.multiplier, shape: s.effect.shape || 'single',
+       splash: s.effect.splash || 1, status: s.effect.status || '', dur: s.effect.duration || 0,
+       heal: s.effect.healRatio || 0, shield: s.effect.shieldRatio || 0 },
+});
+
+const heroes = D.heroes.map(h => ({
+  id: h.id, rank: h.rank, name: h.name, epithet: h.epithet, star: h.star, role: h.role,
+  quality: h.quality, hp: h.hp, atk: h.atk, move: h.move, range: h.range, color: h.color,
+  bio: h.bio, story: S[h.id] ? { title: S[h.id].title, text: S[h.id].text } : null,
+  q: QMAP[h.rank] || null,
+  passive: { name: h.passive.name, code: h.passive.code, desc: h.passive.description,
+             trigger: h.passive.trigger, ...h.passive },
+  skills: h.skills.map(slimSkill),
+  ownedAtStart: !!h.ownedAtStart,
+  levelCoin: h.materials.levelCoin, levelStep: h.materials.levelCoinStep,
+}));
+
+const bosses = {};
+for (const b of D.bosses) {
+  bosses[b.id] = { id: b.id, name: b.name, epithet: b.epithet, role: b.role, hp: b.hp, atk: b.atk,
+    move: b.move, range: b.range, mechanic: b.mechanic, mechanicName: b.mechanicName,
+    mechanicDesc: b.mechanicDescription, skill: b.skill, reward: b.reward };
+}
+
+const chapters = D.chapters.map((c, i) => {
+  const j = J.find(x => x.id === c.id) || {};
+  return { id: c.id, name: c.name, title: c.title, brief: c.brief, terrain: c.terrain,
+    enemyName: c.enemyName, bossId: c.bossId, reward: { gold: c.reward.gold, grain: c.reward.grain },
+    rewardHeroRank: c.rewardHeroRank, place: j.place, year: j.year, season: j.season,
+    hook: j.hook, goal: j.goal, next: j.next, weather: j.weather,
+    x: j.x, y: j.y, lead: j.lead, beats: j.beats || [] };
+});
+
+const out = { heroes, bosses, chapters, bonds: D.bonds };
+const js = '/* Generated from the original shuihu-game data. 108 heroes, 6 chapters, 4 bosses, 5 bonds. */\nwindow.GAME_DATA = ' + JSON.stringify(out) + ';\n';
+fs.writeFileSync(OUT, js);
+console.log('heroes', heroes.length, 'chapters', chapters.length, 'bosses', Object.keys(bosses).length, 'size', Math.round(js.length/1024), 'KB');
+console.log('q heroes', heroes.filter(h=>h.q).map(h=>h.rank+h.name).join(' '));
+console.log('beats ch1 sample', JSON.stringify(chapters[0].beats.slice(0,2)));
