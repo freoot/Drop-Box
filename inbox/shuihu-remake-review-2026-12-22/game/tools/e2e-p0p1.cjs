@@ -2,7 +2,7 @@
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:8765/';
-const OUT = process.env.SHOT_DIR || path.join(__dirname, 'evidence');
+const OUT = path.join(__dirname, 'evidence');
 const results = [];
 function check(name, ok, detail = '') {
   results.push({ name, ok });

@@ -18,7 +18,7 @@ const TEAM_MAX = 5;
 const LEVEL_UNLOCK_SKILL2 = 3;
 /* 经济与体力常量 */
 const START_COINS = 700, START_GRAIN = 120, TOKEN_MAX = 100;
-const REFILL_GRAIN = 20, REFILL_TOKENS = 30;
+const REFILL_GRAIN = 30, REFILL_TOKENS = 15;
 const ELITE_ENEMY_MULT = 1.38, ELITE_REWARD_MULT = 2.6;
 const ELITE_FIRST_BONUS_GOLD = 1.0; // 精英首通额外铜钱 = 章节铜钱奖励 × 该系数
 const DUP_HERO_REFUND = 60;

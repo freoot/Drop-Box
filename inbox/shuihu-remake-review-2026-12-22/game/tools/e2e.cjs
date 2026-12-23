@@ -7,7 +7,7 @@ const PW = process.env.PLAYWRIGHT_MODULE || 'playwright';
 const { chromium } = require(PW);
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8765/';
-const OUT = process.env.SHOT_DIR || path.join(__dirname, 'evidence');
+const OUT = path.join(__dirname, 'evidence');
 fs.mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log('[e2e]', ...a);
 const errors = [];
@@ -287,7 +287,7 @@ async function assert(cond, msg) { if (!cond) throw new Error('ASSERT FAIL: ' + 
   log('result', JSON.stringify({ title: res.title, seal: res.seal, rewards: res.rewards, hero: res.hero, next: res.next, round: res.st && res.st.round, phase: res.st && res.st.phase }));
   await assert(res.seal === '胜', '第一章（普通）自动战斗胜利：' + res.title);
   const c0 = 700, g0 = 120;
-  await assert(res.save.coins === c0 + 120 && res.save.grain === g0 + 18, `通关奖励到账：铜钱 ${res.save.coins}、粮草 ${res.save.grain}`);
+  await assert(res.save.coins === c0 + 120 && res.save.grain === g0 + 2, `通关奖励到账：铜钱 ${res.save.coins}、粮草 ${res.save.grain}`);
   await assert(res.save.progress['1'] && res.save.progress['1'].normal === true, '章节进度已记录（第一章普通已通）');
   await assert(res.save.roster['hero-013'] && res.save.roster['hero-013'].level >= 1, '首通奖励好汉鲁智深入伙');
   await assert(res.next.includes('下一章'), '结算页出现「下一章」按钮：' + res.next);

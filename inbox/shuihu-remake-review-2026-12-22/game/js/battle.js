@@ -25,7 +25,7 @@ const Battle = (() => {
     'boss-gao-qiu': '#ffd166',
     'boss-zhu-chaofeng': '#ff9a5a',
     'boss-shi-wengong': '#8fe07a',
-    'boss-fang-la': '#c9a2ff',
+    'boss-fang-la': '#a86ed6',
   };
   const LINEUPS = {
     1: [['scout', 5, 1], ['vanguard', 5, 2], ['archer', 6, 0], ['strategist', 7, 2]],
@@ -173,9 +173,11 @@ const Battle = (() => {
         <button class="bt-btn" id="bt-retreat" title="退出战斗">撤退</button>
       </div>
       <div class="battle-stage-wrap">
+        <div class="battle-summary" id="bt-summary"></div>
         <div class="battle-stage" id="battle-stage">
           <canvas id="battle-canvas"></canvas>
           <div class="battle-banner" id="battle-banner"></div>
+          <div class="bond-banner" id="bond-banner"></div>
           <div class="stage-hint" id="stage-hint"></div>
         </div>
       </div>
@@ -196,6 +198,8 @@ const Battle = (() => {
     el.canvas = root.querySelector('#battle-canvas');
     el.banner = root.querySelector('#battle-banner');
     el.hint = root.querySelector('#stage-hint');
+    el.bond = root.querySelector('#bond-banner');
+    el.summary = root.querySelector('#bt-summary');
     el.strip = root.querySelector('#unit-strip');
     el.tray = root.querySelector('#deploy-tray');
     el.cmdbar = root.querySelector('#cmdbar');
@@ -770,18 +774,23 @@ const Battle = (() => {
     const p = cellCenter(target.col, target.row);
     const rs = rowScale(target.row);
     // 护盾吸收
-    let remain = r.dmg, absorbed = 0;
-    if (target.shield > 0) { absorbed = Math.min(target.shield, remain); target.shield -= absorbed; remain -= absorbed; }
+    let remain = r.dmg, absorbed = 0, shieldBroke = false;
+    if (target.shield > 0) {
+      absorbed = Math.min(target.shield, remain); target.shield -= absorbed; remain -= absorbed;
+      if (target.shield <= 0) shieldBroke = true;
+    }
     target.hp = Math.max(0, target.hp - remain);
     target.flash = 1; target.healFlash = 0;
     target.shakeX = 1;
+    if (!o.raw) target.squash = 1;
+    if (shieldBroke) spawnBurst(p.x, p.y - 26 * rs, '#ffd76a', 8, 170, 300);
     const allyAtk = !!attacker && attacker.side === 'ally';
     if (allyAtk) st.stats.dmgDealt += remain;
     if (remain > 0) {
       const color = r.crit ? '#ffe15a' : (o.color || (allyAtk ? '#fff1d0' : '#ff8d7e'));
       addFloat(p.x, p.y - 70 * rs, (r.crit ? '暴击 ' : '') + remain, color, r.crit ? 30 : (o.size || 22), r.crit);
     }
-    if (absorbed > 0) addFloat(p.x + 26, p.y - 50 * rs, `护盾 -${absorbed}`, '#9fe0ff', 16, false, 700);
+    if (absorbed > 0) addFloat(p.x + 26, p.y - 50 * rs, shieldBroke ? `破盾 -${absorbed}` : `护盾 -${absorbed}`, '#9fe0ff', 16, false, 700);
     if (r.cm > 1) addFloat(p.x - 30, p.y - 92 * rs, '克制', '#ffe6a8', 15, false, 800);
     else if (r.cm < 1) addFloat(p.x - 30, p.y - 92 * rs, '被克', '#b9a9c9', 14, false, 800);
     if (target.sheet && target.alive) { target.frame = 5; target._hitUntil = anim.clock + 320; }
@@ -858,7 +867,7 @@ const Battle = (() => {
     if (!st || st.phase === 'over') return;
     const sid = sessionId;
     st.phase = 'over';
-    st.stats.rounds = st.round;
+    st.stats.rounds = Math.min(st.round, MAX_ROUND);
     busy = true;
     st.sel = null; st.mode = 'idle';
     refreshUI();
@@ -866,7 +875,7 @@ const Battle = (() => {
     else { banner(reason || '败 北', 'enemy'); Sound.play('defeat'); }
     const result = {
       win, retreat: !!st.retreating, elite: st.opts.elite, chapterId: st.opts.chapterId,
-      rounds: st.round, kills: st.stats.kills, dmgDealt: st.stats.dmgDealt,
+      rounds: Math.min(st.round, MAX_ROUND), kills: st.stats.kills, dmgDealt: st.stats.dmgDealt,
       aliveAllies: aliveOf('ally').length,
     };
     await sleep(900);
@@ -1284,11 +1293,13 @@ const Battle = (() => {
       const enemies = aliveOf('enemy');
       if (!enemies.length) break;
       hint(`羁绊合击 · ${bond.name}！`, 1800);
+      showBondBanner(bond);
       Sound.play('magic');
       let targets = [];
       if (bond.id === 'bond-righteous') {
+        // 敌方最前排一名：列最靠前、同列取行号最小者
         const minCol = Math.min(...enemies.map(e => e.col));
-        targets = enemies.filter(e => e.col === minCol);
+        targets = enemies.filter(e => e.col === minCol).sort((a, b) => a.row - b.row).slice(0, 1);
       } else if (bond.id === 'bond-shaolin' || bond.id === 'bond-marksmen') {
         const pool = enemies.slice().sort(() => Math.random() - 0.5);
         targets = pool.slice(0, 2);
@@ -1593,6 +1604,7 @@ const Battle = (() => {
       u.flash = Math.max(0, u.flash - dtMs * 0.004 * speed);
       u.healFlash = Math.max(0, (u.healFlash || 0) - dtMs * 0.0025 * speed);
       u.shakeX = Math.max(0, u.shakeX - dtMs * 0.004 * speed);
+      u.squash = Math.max(0, (u.squash || 0) - dtMs * 0.006 * speed);
       if (!u.alive) continue;
       if (u.frame === 5 && u._hitUntil && anim.clock > u._hitUntil) { u.frame = 0; u._hitUntil = 0; }
     }
@@ -1725,30 +1737,48 @@ const Battle = (() => {
 
   function drawUnits(c, t, now) {
     const list = st.units.filter(u => u.visAlpha > 0.01).slice().sort((a, b) => (a.row - b.row) || (a.col - b.col));
-    for (const u of list) drawUnit(c, u, t, now);
+    // Pass 1：阴影、光环、脚底环与角色立绘
+    for (const u of list) drawUnitBody(c, u, t, now);
+    // Pass 2：血条、护盾条、状态、冠冕、名字与选中三角（统一置顶，杜绝前排武器/帽子遮挡后排血条）
+    for (const u of list) drawUnitOverlay(c, u, t, now);
   }
 
-  function drawUnit(c, u, t, now) {
+  function drawUnitBody(c, u, t, now) {
     if (u.visAlpha <= 0.01) return;
     const center = cellCenter(u.col, u.row);
     const rs = rowScale(u.row);
     const bob = u.alive ? Math.sin(t / 480 + u.phase) * 2.2 * rs : 0;
     const jitter = u.shakeX > 0 ? Math.sin(now / 18) * 6 * u.shakeX : 0;
     const x = center.x + u.vx + jitter, y = center.y + u.vy + bob;
+    const allyActed = u.side === 'ally' && u.alive && u.acted && st.phase !== 'deploy';
     c.save();
     c.globalAlpha = u.visAlpha;
     // 影子
     c.fillStyle = 'rgba(10, 5, 2, 0.42)';
     c.beginPath(); c.ellipse(center.x + u.vx, center.y + 26 * rs, 46 * rs, 12 * rs, 0, 0, Math.PI * 2); c.fill();
-    // 阵营底环
-    c.strokeStyle = u.side === 'ally' ? 'rgba(130, 210, 255, 0.55)' : 'rgba(255, 120, 100, 0.6)';
-    c.lineWidth = 2.5;
+    // 阵营底环：未行动友军蓝金呼吸脉冲，已行动友军转灰
+    if (u.side === 'ally' && u.alive && st.phase === 'player') {
+      if (allyActed) {
+        c.strokeStyle = 'rgba(150, 140, 125, 0.5)'; c.lineWidth = 2.2;
+      } else {
+        const pu = 0.5 + 0.5 * Math.sin(t / 300 + u.phase);
+        c.strokeStyle = `rgba(130, 210, 255, ${(0.55 + 0.35 * pu).toFixed(3)})`;
+        c.lineWidth = 2.5 + 1.4 * pu;
+      }
+    } else {
+      c.strokeStyle = u.side === 'ally' ? 'rgba(130, 210, 255, 0.55)' : 'rgba(255, 120, 100, 0.6)';
+      c.lineWidth = 2.5;
+    }
     c.beginPath(); c.ellipse(center.x + u.vx, center.y + 26 * rs, 40 * rs, 10 * rs, 0, 0, Math.PI * 2); c.stroke();
+    if (u.side === 'ally' && u.alive && !allyActed && st.phase === 'player') {
+      const pu2 = 0.5 + 0.5 * Math.sin(t / 300 + u.phase);
+      c.strokeStyle = `rgba(248, 224, 162, ${(0.28 + 0.3 * pu2).toFixed(3)})`; c.lineWidth = 1.6;
+      c.beginPath(); c.ellipse(center.x + u.vx, center.y + 26 * rs, 46 * rs, 12 * rs, 0, 0, Math.PI * 2); c.stroke();
+    }
     if (u.isBoss) {
       c.strokeStyle = BOSS_AURA[u.heroId] || 'rgba(255, 200, 90, 0.8)'; c.lineWidth = 3.5;
       c.beginPath(); c.ellipse(center.x + u.vx, center.y + 26 * rs, 50 * rs, 13 * rs, 0, 0, Math.PI * 2); c.stroke();
     }
-    // 受击红闪 -> 叠加
     const drawImg = () => {
       if (u.sheet) {
         const im = img(u.sheet);
@@ -1764,7 +1794,13 @@ const Battle = (() => {
         else { c.fillStyle = u.side === 'ally' ? '#3c8f7c' : '#a03028'; c.beginPath(); c.arc(x, y - 20 * rs, 26 * rs, 0, Math.PI * 2); c.fill(); }
       }
     };
+    // 受击挤压缩放（squash & stretch）+ 已行动友军微降亮度
+    const sq = u.squash || 0;
+    c.save();
+    if (allyActed) c.globalAlpha *= 0.8;
+    if (sq > 0.01) { c.translate(x, y + 26 * rs); c.scale(1 - 0.09 * sq, 1 + 0.06 * sq); c.translate(-x, -(y + 26 * rs)); }
     drawImg();
+    c.restore();
     const healF = u.healFlash || 0;
     if (u.flash > 0.02 || healF > 0.02) {
       // 受击白闪 / 治疗绿闪（healFlash 独立字段，避免与受击闪互抢）
@@ -1779,8 +1815,14 @@ const Battle = (() => {
       c.globalAlpha = u.visAlpha;
     }
     c.restore();
+  }
 
-    if (!u.alive) return;
+  function drawUnitOverlay(c, u, t, now) {
+    if (u.visAlpha <= 0.01 || !u.alive) return;
+    const center = cellCenter(u.col, u.row);
+    const rs = rowScale(u.row);
+    c.save();
+    c.globalAlpha = u.visAlpha;
     // 血条
     const isBoss = !!u.isBoss;
     const bw = (isBoss ? 104 : 76) * rs, bh = (isBoss ? 8 : 6.5) * rs;
@@ -1813,13 +1855,15 @@ const Battle = (() => {
       c.fillText(ch, sx + 7 * rs, by + bh / 2 + 0.5);
       sx += 18 * rs;
     }
-    // 复用杂兵立绘的首领：在血条上方绘制专属冠冕徽记
+    // 复用杂兵立绘的首领：在血条上方绘制专属冠冕徽记（玄紫嵌金）
     const reusedBoss = isBoss && BOSS_IMG[u.heroId] && BOSS_IMG[u.heroId] !== u.heroId;
     if (reusedBoss) drawCrown(c, center.x + u.vx, by - 22 * rs, rs, BOSS_AURA[u.heroId] || '#ffe08a');
     // 名字（首领常显，其他只在选中/悬停时显示）
     const isSel = st.sel === u.uid;
+    let nameY = null;
     if (isBoss || isSel) {
-      const nameY = by - (reusedBoss ? 38 : 6) * rs;
+      nameY = by - (reusedBoss ? 38 : 6) * rs;
+      u._nameY = nameY;
       c.font = `600 ${Math.round(12.5 * rs)}px "PingFang SC", "Hiragino Sans GB", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
       c.lineWidth = 3; c.strokeStyle = 'rgba(10, 6, 3, 0.9)';
       c.strokeText(u.name, center.x + u.vx, nameY);
@@ -1827,16 +1871,20 @@ const Battle = (() => {
       c.fillText(u.name, center.x + u.vx, nameY);
     }
     if (isSel && u.alive && st.phase !== 'over') {
-      const arrowY = center.y + u.vy - 140 * rs - Math.sin(t / 240) * 5;
+      // 选中指示三角：锚定在头顶名字/血条上方（含 Boss 冠冕），不再埋进胸口
+      const anchor = (isBoss || isSel) ? ((nameY != null ? nameY : by - 6 * rs) - (reusedBoss ? 14 : 16) * rs) : (by - 14 * rs);
+      const arrowY = anchor - Math.sin(t / 240) * 5;
+      u._arrowY = arrowY; u._arrowAnchor = anchor;
       c.fillStyle = '#ffe6a8';
       c.beginPath(); c.moveTo(center.x + u.vx - 10, arrowY - 12); c.lineTo(center.x + u.vx + 10, arrowY - 12); c.lineTo(center.x + u.vx, arrowY + 4); c.closePath(); c.fill();
       c.strokeStyle = 'rgba(90, 40, 10, .7)'; c.lineWidth = 1.5; c.stroke();
     }
+    c.restore();
   }
 
   function drawCrown(c, x, y, s, color) {
     c.save();
-    c.fillStyle = color; c.strokeStyle = 'rgba(30, 15, 5, 0.9)'; c.lineWidth = 1.6 * s;
+    c.fillStyle = color; c.strokeStyle = '#f6dc9a'; c.lineWidth = 1.6 * s;
     c.beginPath();
     c.moveTo(x - 10 * s, y + 5 * s); c.lineTo(x - 12 * s, y - 5 * s); c.lineTo(x - 5 * s, y + 0.5 * s);
     c.lineTo(x, y - 8 * s); c.lineTo(x + 5 * s, y + 0.5 * s); c.lineTo(x + 12 * s, y - 5 * s);
@@ -1958,6 +2006,11 @@ const Battle = (() => {
     // 顶栏
     el.round.textContent = `第 ${st.round} 回合`;
     const ph = st.phase;
+    if (el.summary) {
+      const boss = st.units.find(u => u.isBoss && u.alive);
+      el.summary.textContent = `敌 ${aliveOf('enemy').length} · 我 ${aliveOf('ally').length} · 第 ${st.round} 回合${boss ? ' · ' + boss.boss.mechanicName : ''}`;
+    }
+    if (el.root) el.root.classList.toggle('tray-on', ph === 'deploy');
     el.phase.className = 'phase-pill ' + (ph === 'deploy' ? 'deploy' : ph === 'player' ? 'ally' : ph === 'enemy' ? 'enemy' : 'enemy');
     el.phase.textContent = ph === 'deploy' ? '布阵阶段' : ph === 'player' ? '我方回合' : ph === 'enemy' ? '敌方回合' : '战斗结束';
 
@@ -2047,19 +2100,21 @@ const Battle = (() => {
       const role = ROLES[sel.role];
       const counterTxt = isAlly ? `${role.icon} ${sel.role} · 克${role.counters}` : `${role.icon} ${sel.role} · 被${role.weakTo}克`;
       let desc;
-      const enemyBase = `生命 ${sel.hp}/${sel.maxHp} · 攻击 ${sel.atk} · 移动 ${sel.move} · 射程 ${sel.range}`;
-      if (!isAlly) desc = (sel.isBoss ? `【${sel.boss.mechanicName}】${sel.boss.mechanicDesc}` : (sel.guard ? '存活时为祝朝奉挡下 45% 伤害 · ' + enemyBase : '普通敌军 · ' + enemyBase));
+      // R2-08：首领基础数值（攻/移/射）已并入统一 .ci-stats 徽章行，描述只留机制
+      if (!isAlly) desc = (sel.isBoss ? `【${sel.boss.mechanicName}】${sel.boss.mechanicDesc}` : (sel.guard ? '存活时为祝朝奉挡下 45% 伤害' : '普通敌军'));
       else if (sel.statuses.stun) desc = '眩晕中：本回合无法行动';
       else if (sel.acted) desc = `本回合已行动 · 被动 ${sel.passive.name}：${sel.passive.desc}`;
       else if (st.mode === 'skill') desc = `「${sel.skills[st.skillIdx].def.name}」：${sel.skills[st.skillIdx].def.description}`;
-      else if (sel.moved) desc = `生命 ${sel.hp}/${sel.maxHp} · 攻击 ${sel.atk} · 已移动，可攻击或施放技能 · 被动 ${sel.passive.name}：${sel.passive.desc}`;
-      else desc = `生命 ${sel.hp}/${sel.maxHp} · 攻击 ${sel.atk} · 移动 ${sel.move} · 射程 ${sel.range} · 被动 ${sel.passive.name}：${sel.passive.desc}`;
+      else if (sel.moved) desc = `已移动，可攻击或施放技能 · 被动 ${sel.passive.name}：${sel.passive.desc}`;
+      else desc = `被动 ${sel.passive.name}：${sel.passive.desc}`;
       const stTxt = statusText(sel);
       const tail = stTxt ? ' · ' + stTxt : (sel.shield > 0 ? ' · 护盾 ' + sel.shield : '');
+      const statsHTML = `<div class="ci-stats"><span class="ci-stat">生命<b>${Math.max(0, sel.hp)}/${sel.maxHp}</b></span><span class="ci-stat">攻击<b>${sel.atk}</b></span><span class="ci-stat">移动<b>${sel.move}</b></span><span class="ci-stat">射程<b>${sel.range}</b></span></div>`;
       infoHTML = `<div class="cmd-info">
         <div class="ci-ava ${q.cls}"><img src="${unitAva(sel)}" alt="" onerror="this.onerror=null;this.style.visibility='hidden'"></div>
         <div class="ci-text">
           <div class="ci-name">${sel.epithet && isAlly ? sel.epithet + ' · ' : ''}${sel.name}<small>${counterTxt}${tail}</small></div>
+          ${statsHTML}
           <div class="ci-desc" title="${escHTML(desc)}">${escHTML(desc)}</div>
         </div>
       </div>`;
@@ -2135,6 +2190,21 @@ const Battle = (() => {
 
   function showInlineHelp() {
     hint('点好汉 → 蓝格移动 → 点敌人普攻；名将技每场一次；结束回合后敌军行动', 4200);
+  }
+
+  let bondBannerTimer = 0;
+  function showBondBanner(bond) {
+    if (!el.bond || !st) return;
+    const members = bond.members.map(r => DB.byRank[r]).filter(Boolean);
+    const avas = members.map(h => {
+      const u = st.units.find(x => x.side === 'ally' && x.ref && x.ref.rank === h.rank);
+      const src = u ? unitAva(u) : (h.q ? `assets/q/${h.q}.webp` : `assets/heroes/${h.id}.webp`);
+      return `<span class="bb-ava"><img src="${src}" alt="${escHTML(h.name)}" onerror="this.onerror=null;this.style.visibility='hidden'"></span>`;
+    }).join('');
+    el.bond.innerHTML = `<span class="bb-avas">${avas}</span><span class="bb-txt"><b>羁绊合击 · ${escHTML(bond.name)}</b><span>${escHTML(bond.target)} · 全队攻击总和的 ${Math.round(bond.ratio * 100)}%</span></span>`;
+    el.bond.classList.remove('show'); void el.bond.offsetWidth; el.bond.classList.add('show');
+    clearTimeout(bondBannerTimer);
+    bondBannerTimer = setTimeout(() => { if (el.bond) el.bond.classList.remove('show'); }, 700);
   }
 
   function toast(msg) { if (opts && opts.toast) opts.toast(msg); }

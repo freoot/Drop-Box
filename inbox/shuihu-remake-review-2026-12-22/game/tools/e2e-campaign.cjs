@@ -1,7 +1,7 @@
 /* 6 章 × 普通/精英 自动战斗扫荡（带 Boss 机制观察与报错捕获） */
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const OUT = process.env.SHOT_DIR || path.join(__dirname, 'evidence');
+const OUT = path.join(__dirname, 'evidence');
 const TEAM = (process.env.TEAM || 'hero-006,hero-013,hero-014,hero-009,hero-003').split(',');
 const LV = +(process.env.LV || 10);
 const MODE = process.env.MODE || 'normal'; // normal | elite | both

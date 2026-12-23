@@ -1,7 +1,7 @@
 /* 手机竖屏 / 横屏截图：主城、征战、布阵、战斗、名册、酒肆 */
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const OUT = process.env.SHOT_DIR || path.join(__dirname, 'evidence');
+const OUT = path.join(__dirname, 'evidence');
 (async () => {
   const b = await chromium.launch({ headless: true });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
