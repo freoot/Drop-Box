@@ -15,7 +15,7 @@
 | `js/audio.js` | `inTimer` 竞态修复、静音时不调用 `audio.play()`、淡入淡出互斥 |
 | `css/style.css` | 顶栏/页面头改文档流；`.battle-stage` 用容器查询严格 16:9；标题印章不再压底栏；剧情进度移入底栏；横屏保留状态与技能描述；触控热区 ≥40px；羁绊列表样式 |
 | `index.html` | 移除 `user-scalable=no`，加入 `viewport-fit=cover` |
-| `data/game-data.js` | 50 个非 Q 将技能形状修正（`cleave`/`burn` → `square9`，`pierce` → `line`）；升级费用按品质重定 |
+| `data/game-data.js` | 50 个非 Q 将的技能形状修正：`cleave` → `square9` 27 项、`burn` → `square9` 17 项、`pierce` → `line` 8 项（共 52 个技能条目）；升级费用按品质重定 |
 | `tools/build-data.mjs` | 与数据补丁同源的 `shapeFor` 与 `LEVEL_COSTS`，保证重生成不回退 |
 | `tools/patch-data-round1.mjs` | 新增：对 `data/game-data.js` 幂等补丁脚本 |
 | `tools/e2e.cjs`、`tools/e2e-extra.cjs` | 断言适配新数值（700 初始铜钱、品质定向价、20 粮草补 30 军令） |
@@ -32,7 +32,7 @@
 |---|---|---|---|---|
 | A-01 | P0 | 已修 | 所有动态文本（玩家名、好汉名、称号、技能、章节等）经 `escHTML()`；`Save.load`/`start` 用 `cleanPlayerName` 剔除 `<>"'\`&` 与控制字符、截断 8 字；`js/state.js`、`js/ui.js`、`js/battle.js` | `e2e-p0p1`：标题输入 `<img onerror>` 被清洗为纯文本不执行；伪造脏存档 name/roster/team 清洗通过 |
 | A-02 | P0 | 已修 | 新增遮罩管理器 `openOverlay(html, ctx)` / `closeOverlay(dismissed)`；结算弹窗 `dismissible:false`，Escape 无效且只能点按钮离开；`js/ui.js` | `e2e-p0p1`：结算页按 Esc 弹窗仍在，点击按钮正常返回地图 |
-| B-01 | P1 | 已修 | `tools/build-data.mjs` 与 `tools/patch-data-round1.mjs` 为 50 个技能补齐形状；`js/battle.js` 增加 `skillShapeOf(e)` 运行期兜底（`cleave`/`burn`→`square9`，`pierce`→`line`）；`data/game-data.js` | 数据分布核对：`cleave`/`burn` 共 44 个、`pierce` 共 8 个已全部具备正确范围形状；`e2e` 技能用例通过 |
+| B-01 | P1 | 已修 | `tools/build-data.mjs` 与 `tools/patch-data-round1.mjs` 为 50 个技能补齐形状；`js/battle.js` 增加 `skillShapeOf(e)` 运行期兜底（`cleave`/`burn`→`square9`，`pierce`→`line`）；`data/game-data.js` | 数据分布核对：`cleave|square9` 27、`burn|square9` 17、`pierce|line` 8，全部具备正确范围形状；`e2e` 技能用例通过 |
 | B-02 | P1 | 已修 | 半血号令触发移入 `applyHit` 统一管线（`queueBossRally` + 动作收尾 `flushBossRally`），普攻/技能/灼烧/羁绊均可触发；倍率统一为文案 `12%` 攻击（`bossRally` 用 `calcDamage`/`applyHit`）；`js/battle.js` | `e2e-p0p1`：方腊被普攻打到 45% 血后 `_rallied=true` 且获得护盾 234 |
 | B-03 | P1 | 已修 | `resolveMarks` 先判移动再判回合：位置变化即删除 `statuses.mark` 并移出队列；单位倒下丢弃标记；`aiAllyTurn` 识别自身标记并优先走位躲开；`js/battle.js` | `e2e-p0p1`：被标记者 AI 移动且标记清除 |
 | B-04 | P1 | 已修 | `enemyAct` 眩晕时记录 `_stunnedTurn = st.round`；`bossSpecial` 跳过该回合被眩晕的首领；`js/battle.js` | `e2e-campaign` 12 场无报错；`e2e-extra` 通过 |
