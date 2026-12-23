@@ -315,6 +315,8 @@
   },
   "active": "cf7218e647bcbde7",
   "lastOpenFiles": [
+    "inbox/shuihu-remake-review-2026-12-22/NEXT-STEPS-ROUND2.md",
+    "reports/shuihu-remake-review-round2-antigravity.md",
     "inbox/shuihu-remake-review-2026-12-22/CHANGELOG-ROUND1.md",
     "inbox/shuihu-remake-review-2026-12-22/screenshots/18-boss-result.jpg",
     "inbox/shuihu-remake-review-2026-12-22/screenshots/17-mobile-portrait-journey-card.jpg",
@@ -358,8 +360,6 @@
     "skills/game-docs/references/workflow-modes.md",
     "skills/game-docs/references/gdd-template.md",
     "skills/game-docs/references/feature-templates.md",
-    "skills/game-docs/references/doc-rules.md",
-    "skills/game-docs/references/architecture-template.md",
-    "skills/game-docs/SKILL.md"
+    "skills/game-docs/references/doc-rules.md"
   ]
 }
