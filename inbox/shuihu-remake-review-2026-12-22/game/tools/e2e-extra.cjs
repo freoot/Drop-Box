@@ -1,7 +1,7 @@
 /* 补充检查：标题/主城/帮助/补军令/撤退/觉醒技解锁（Lv3 双技能按钮）/ 故事覆盖层 */
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const OUT = path.join(__dirname, 'evidence');
+const OUT = process.env.SHOT_DIR || path.join(__dirname, 'evidence');
 const log = (...a) => console.log('[extra]', ...a);
 (async () => {
   const b = await chromium.launch({ headless: true });
@@ -35,7 +35,7 @@ const log = (...a) => console.log('[extra]', ...a);
   await p.click('#btn-refill');
   await p.waitForTimeout(400);
   const d1 = await p.evaluate(() => ({ tokens: Save.data.tokens, grain: Save.data.grain }));
-  log('refill', JSON.stringify(d1), d1.tokens === 100 && d1.grain === 100 ? 'PASS' : 'FAIL');
+  log('refill', JSON.stringify(d1), d1.tokens === 70 && d1.grain === 100 ? 'PASS' : 'FAIL');
   // 剧情覆盖层
   await p.click('[data-go-story]');
   await p.waitForTimeout(350);

@@ -16,9 +16,14 @@ const S = ctx.window.SHUIHU_STORIES || {};
 const QMAP = { 1:'songjiang', 3:'wuyong', 4:'gongsunsheng', 6:'linchong', 9:'huarong', 13:'luzhishen',
   14:'wusong', 22:'likui', 30:'zhangshun', 36:'yanqing', 37:'zhuwu', 59:'husanniang' };
 
+// B-01：原始数据缺少 shape 的非 Q 将群攻/贯穿/灼烧技能按类型补齐默认范围
+const shapeFor = (e) => e.shape || (e.type === 'cleave' || e.type === 'burn' ? 'square9' : e.type === 'pierce' ? 'line' : 'single');
+// B-15：升级费用按品质正向递增（蓝 < 紫 < 红 < 暗金），不再按座次
+const LEVEL_COSTS = { blue: [80, 30], purple: [110, 36], red: [150, 42], diamond: [200, 50] };
+
 const slimSkill = (s) => ({
   name: s.name, target: s.target, range: s.range, description: s.description,
-  e: { type: s.effect.type, mult: s.effect.multiplier, shape: s.effect.shape || 'single',
+  e: { type: s.effect.type, mult: s.effect.multiplier, shape: shapeFor(s.effect),
        splash: s.effect.splash || 1, status: s.effect.status || '', dur: s.effect.duration || 0,
        heal: s.effect.healRatio || 0, shield: s.effect.shieldRatio || 0 },
 });
@@ -32,7 +37,8 @@ const heroes = D.heroes.map(h => ({
              trigger: h.passive.trigger, ...h.passive },
   skills: h.skills.map(slimSkill),
   ownedAtStart: !!h.ownedAtStart,
-  levelCoin: h.materials.levelCoin, levelStep: h.materials.levelCoinStep,
+  levelCoin: (LEVEL_COSTS[h.quality] || LEVEL_COSTS.blue)[0],
+  levelStep: (LEVEL_COSTS[h.quality] || LEVEL_COSTS.blue)[1],
 }));
 
 const bosses = {};

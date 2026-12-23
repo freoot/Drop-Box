@@ -16,6 +16,33 @@ const COUNTER_HI = 1.35, COUNTER_LO = 0.78;
 const MAX_LEVEL = 12;
 const TEAM_MAX = 5;
 const LEVEL_UNLOCK_SKILL2 = 3;
+/* 经济与体力常量 */
+const START_COINS = 700, START_GRAIN = 120, TOKEN_MAX = 100;
+const REFILL_GRAIN = 20, REFILL_TOKENS = 30;
+const ELITE_ENEMY_MULT = 1.38, ELITE_REWARD_MULT = 2.6;
+const ELITE_FIRST_BONUS_GOLD = 1.0; // 精英首通额外铜钱 = 章节铜钱奖励 × 该系数
+const DUP_HERO_REFUND = 60;
+const RECRUIT_SINGLE_COST = 100, RECRUIT_TEN_COST = 900, RECRUIT_DUP_REFUND = 40;
+const RECRUIT_TARGET_COST = { blue: 150, purple: 350, red: 800, diamond: 1600 };
+const TARGET_COST_TEXT = '蓝 150 / 紫 350 / 红 800 / 暗金 1,600';
+
+/* HTML 转义：所有拼入 innerHTML 的动态文本（尤其是玩家名）必须先经过此函数 */
+function escHTML(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+/* 好汉头像 <img> 的 onerror 兜底属性：Q 版立绘缺失时退回 3D 头像 */
+function heroImgAttr(h) {
+  return h && h.q ? ` onerror="this.onerror=null;this.src='assets/heroes/${h.id}.webp'"` : '';
+}
+function toInt(v, def, min = 0, max = 1e12) {
+  const n = typeof v === 'number' ? v : Number(v);
+  if (!Number.isFinite(n)) return def;
+  return Math.max(min, Math.min(max, Math.floor(n)));
+}
+function cleanPlayerName(v) {
+  const s = String(v == null ? '' : v).replace(/[\u0000-\u001f<>"'`&]/g, '').replace(/\s+/g, ' ').trim().slice(0, 8);
+  return s || '梁山好汉';
+}
 
 const DB = {
   heroes: G.heroes,
@@ -52,6 +79,7 @@ const DB = {
   },
 };
 
+const SAVE_VERSION = 1;
 const Save = {
   KEY: 'shuihu-remake-v1',
   data: null,
@@ -66,28 +94,72 @@ const Save = {
     const progress = {};
     for (const c of G.chapters) progress[c.id] = { normal: false, elite: false };
     return {
-      v: 1, name: name || '梁山好汉', coins: 1800, grain: 120, tokens: 100,
+      v: SAVE_VERSION, name: cleanPlayerName(name), coins: START_COINS, grain: START_GRAIN, tokens: TOKEN_MAX,
       team, roster, progress, lastTokenDate: this.today(),
       music: true, sfx: true, helpSeen: false, createdAt: Date.now(),
     };
   },
   has() { try { return !!localStorage.getItem(this.KEY); } catch (e) { return false; } },
+  migrate(parsed) {
+    // 版本迁移入口：当前仅有 v1；未来版本在此按 parsed.v 逐级升级
+    parsed.v = toInt(parsed.v, SAVE_VERSION, 1, 99);
+    return parsed;
+  },
   load() {
     try {
       const raw = localStorage.getItem(this.KEY);
       if (!raw) { this.data = null; return null; }
-      const parsed = JSON.parse(raw);
-      const def = this.defaults(parsed.name);
-      this.data = Object.assign(def, parsed, { roster: Object.assign({}, parsed.roster || {}) });
-      // 修正缺失章节进度
-      for (const c of G.chapters) if (!this.data.progress[c.id]) this.data.progress[c.id] = { normal: false, elite: false };
-      this.data.team = (this.data.team || []).filter(id => this.data.roster[id]);
+      let parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('bad save');
+      parsed = this.migrate(parsed);
+      const def = this.defaults();
+      const d = this.data = def;
+      d.v = SAVE_VERSION;
+      d.name = cleanPlayerName(parsed.name);
+      d.coins = toInt(parsed.coins, def.coins, 0, 99999999);
+      d.grain = toInt(parsed.grain, def.grain, 0, 99999999);
+      d.tokens = toInt(parsed.tokens, def.tokens, 0, TOKEN_MAX);
+      // 名册：剔除未知好汉与非法等级
+      const roster = {};
+      const srcR = parsed.roster && typeof parsed.roster === 'object' && !Array.isArray(parsed.roster) ? parsed.roster : {};
+      for (const id of Object.keys(srcR)) {
+        if (!DB.byId[id]) continue;
+        const rv = srcR[id] && typeof srcR[id] === 'object' ? srcR[id] : {};
+        roster[id] = { level: toInt(rv.level, 1, 1, MAX_LEVEL) };
+      }
+      if (!Object.keys(roster).length) for (const h of G.heroes) if (h.ownedAtStart) roster[h.id] = { level: 1 };
+      d.roster = roster;
+      // 上阵队列：去重、只保留已拥有、截断至 TEAM_MAX；为空时自动回填
+      const seen = new Set(); const team = [];
+      for (const id of Array.isArray(parsed.team) ? parsed.team : []) {
+        if (typeof id !== 'string' || seen.has(id) || !roster[id]) continue;
+        seen.add(id); team.push(id);
+        if (team.length >= TEAM_MAX) break;
+      }
+      if (!team.length) {
+        const pref = G.heroes.filter(h => h.ownedAtStart && roster[h.id]).map(h => h.id);
+        const rest = Object.keys(roster).filter(id => !pref.includes(id));
+        for (const id of pref.concat(rest)) { if (team.length >= TEAM_MAX) break; team.push(id); }
+      }
+      d.team = team;
+      // 章节进度
+      d.progress = {};
+      const srcP = parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {};
+      for (const c of G.chapters) {
+        const p = srcP[c.id] && typeof srcP[c.id] === 'object' ? srcP[c.id] : {};
+        d.progress[c.id] = { normal: !!p.normal, elite: !!p.elite };
+      }
+      d.lastTokenDate = typeof parsed.lastTokenDate === 'string' ? parsed.lastTokenDate : this.today();
+      d.music = parsed.music !== false;
+      d.sfx = parsed.sfx !== false;
+      d.helpSeen = !!parsed.helpSeen;
+      d.createdAt = toInt(parsed.createdAt, Date.now(), 0, 9e15);
       this.dailyReset();
-      return this.data;
+      return d;
     } catch (e) { this.data = null; return null; }
   },
   start(name) {
-    this.data = this.defaults((name || '').trim().slice(0, 8) || '梁山好汉');
+    this.data = this.defaults(cleanPlayerName(name));
     this.save();
     return this.data;
   },
@@ -97,7 +169,7 @@ const Save = {
     if (!this.data) return false;
     if (this.data.lastTokenDate !== this.today()) {
       this.data.lastTokenDate = this.today();
-      this.data.tokens = 100;
+      this.data.tokens = TOKEN_MAX;
       this.save();
       return true;
     }
@@ -145,9 +217,4 @@ const Save = {
   },
 };
 
-/* 生成占位用的渐变头像（当图片缺失时的兜底） */
-function heroAvatarHTML(h, cls = '') {
-  const img = h.q ? `assets/q/${h.q}.webp` : `assets/heroes/${h.id}.webp`;
-  return `<img src="${img}" alt="${h.name}" class="${cls}" loading="lazy" onerror="this.onerror=null;this.src='assets/heroes/${h.id}.webp'">`;
-}
 function fmtNum(n) { return (n || 0).toLocaleString('zh-CN'); }

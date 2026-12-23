@@ -12,6 +12,7 @@ const Battle = (() => {
     strategist: { img: 'enemy-strategist', name: '谋士', role: '谋士', hp: 125, atk: 32, move: 2, range: 3, quality: 'purple' },
     guard: { img: 'enemy-vanguard', name: '阵旗护卫', role: '战士', hp: 230, atk: 25, move: 2, range: 1, quality: 'purple', isGuard: true },
     scout: { img: 'enemy-vanguard', name: '巡粮哨长', role: '战士', hp: 280, atk: 34, move: 3, range: 1, quality: 'purple' },
+    convoy: { img: 'enemy-vanguard', name: '精英押运官', role: '战士', hp: 760, atk: 38, move: 2, range: 1, quality: 'purple' },
   };
   const BOSS_IMG = {
     'boss-gao-qiu': 'boss-gao-qiu',
@@ -19,10 +20,17 @@ const Battle = (() => {
     'boss-shi-wengong': 'enemy-archer',
     'boss-fang-la': 'enemy-strategist',
   };
+  // 复用杂兵立绘的 3 位首领：用专属冠冕徽记 + 光环色区分
+  const BOSS_AURA = {
+    'boss-gao-qiu': '#ffd166',
+    'boss-zhu-chaofeng': '#ff9a5a',
+    'boss-shi-wengong': '#8fe07a',
+    'boss-fang-la': '#c9a2ff',
+  };
   const LINEUPS = {
     1: [['scout', 5, 1], ['vanguard', 5, 2], ['archer', 6, 0], ['strategist', 7, 2]],
     2: [['boss-gao-qiu', 6, 1], ['vanguard', 5, 1], ['vanguard', 5, 2], ['archer', 6, 2], ['strategist', 7, 1]],
-    3: [['archer', 6, 0], ['archer', 6, 1], ['vanguard', 5, 1], ['vanguard', 5, 2], ['strategist', 7, 2]],
+    3: [['convoy', 5, 0], ['archer', 6, 0], ['archer', 6, 1], ['vanguard', 5, 1], ['vanguard', 5, 2], ['strategist', 7, 2]],
     4: [['boss-zhu-chaofeng', 6, 1], ['guard', 5, 1], ['guard', 5, 2], ['archer', 6, 2], ['vanguard', 5, 0]],
     5: [['boss-shi-wengong', 6, 0], ['archer', 6, 1], ['archer', 6, 2], ['vanguard', 5, 1], ['vanguard', 5, 2]],
     6: [['boss-fang-la', 6, 1], ['strategist', 6, 2], ['strategist', 7, 1], ['vanguard', 5, 1], ['vanguard', 5, 2]],
@@ -41,9 +49,10 @@ const Battle = (() => {
   let busy = false;
   let auto = false, speed = 1;
   let hover = null;
+  let sessionId = 0;        // 战斗会话代次：open()/dismiss() 递增，异步恢复后据此校验是否已作废
   const imgCache = new Map();
   const anim = { clock: 0, shake: 0, effects: [], floats: [], projectiles: [], tweens: [], hitstop: 0 };
-  let audioWanted = true;
+  const stale = (sid) => sid !== sessionId || !st;
 
   /* ---------------- 工具 ---------------- */
   const sleep = (ms) => new Promise(r => setTimeout(r, Math.max(0, ms / speed)));
@@ -53,6 +62,7 @@ const Battle = (() => {
     if (imgCache.has(url)) return imgCache.get(url);
     const im = new Image();
     im.onload = () => { im._ok = true; };
+    im.onerror = () => { im._ok = false; };
     im.src = url;
     imgCache.set(url, im);
     return im;
@@ -83,8 +93,8 @@ const Battle = (() => {
   function rowScale(r) { return 0.74 + r * 0.1; }
   function pointToCell(x, y) {
     if (y < Y_TOP || y > Y_BOT) return null;
-    let r = 0;
-    for (let i = 0; i < ROWS; i++) if (y >= ROW_Y[i] && y < ROW_Y[i + 1]) { r = i; break; }
+    let r = ROWS - 1;
+    for (let i = 0; i < ROWS; i++) if (y >= ROW_Y[i] && (y < ROW_Y[i + 1] || i === ROWS - 1)) { r = i; break; }
     const e = edgeAt(y);
     const fx = (x - e.L) / (e.R - e.L);
     if (fx < 0 || fx >= 1) return null;
@@ -270,20 +280,33 @@ const Battle = (() => {
   }
 
   /* ---------------- 技能范围 ---------------- */
+  // 有效范围：数据缺失或为 single 时按效果类型补齐（群攻/灼烧→周围一格，贯穿→同横排）
+  function skillShapeOf(e) {
+    if (e.shape && e.shape !== 'single') return e.shape;
+    if (e.type === 'cleave' || e.type === 'burn') return 'square9';
+    if (e.type === 'pierce') return 'line';
+    return e.shape || 'single';
+  }
   function areaCells(shape, u, tc, tr) {
     const out = new Set();
     const add = (c, r) => { if (inBounds(c, r)) out.add(cellKey(c, r)); };
     const dirC = Math.sign(tc - u.col), dirR = Math.sign(tr - u.row);
     switch (shape) {
       case 'line2': add(tc, tr); add(tc + dirC, tr + dirR); break;
-      case 'fan': add(tc, tr); add(tc + dirC, tr + dirR); add(tc + dirC * 2, tr + dirR * 2); add(tc + dirC * 3, tr + dirR * 3); break;
+      case 'fan':
+        // 目标及其身后扇形三格（前方扇形四格）
+        add(tc, tr);
+        if (Math.abs(tc - u.col) >= Math.abs(tr - u.row)) { add(tc + dirC, tr); add(tc + dirC, tr - 1); add(tc + dirC, tr + 1); }
+        else { add(tc, tr + dirR); add(tc - 1, tr + dirR); add(tc + 1, tr + dirR); }
+        break;
       case 'xcross': add(tc, tr); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => add(tc + a, tr + b)); break;
       case 'cross5': add(tc, tr); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => add(tc + a, tr + b)); break;
       case 'column': for (let r2 = 0; r2 < ROWS; r2++) add(tc, r2); break;
       case 'row': for (let c2 = 0; c2 < COLS; c2++) add(c2, tr); break;
       case 'line':
+        // 同横排贯穿（自身至目标）；跨行时仅命中目标格
         if (u.row === tr) { const a = Math.min(u.col, tc), b = Math.max(u.col, tc); for (let c2 = a; c2 <= b; c2++) add(c2, tr); }
-        else { add(tc, tr); add(tc + dirC, tr + dirR); add(tc + dirC * 2, tr + dirR * 2); add(tc + dirC * 3, tr + dirR * 3); }
+        else add(tc, tr);
         break;
       case 'six': for (let dc = -1; dc <= 1; dc++) for (let dr = 0; dr <= 1; dr++) add(tc + dc, tr + dr); break;
       case 'ring8': for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) if (dc || dr) add(tc + dc, tr + dr); break;
@@ -296,9 +319,16 @@ const Battle = (() => {
   function validSkillTargets(u, def) {
     const out = [];
     const wantAlly = def.target === 'ally_single';
+    const shape = skillShapeOf(def.e);
     for (const o of st.units) {
       if (!o.alive || o.side !== (wantAlly ? 'ally' : 'enemy')) continue;
-      if (manhattan(u, o) <= def.range) out.push(cellKey(o.col, o.row));
+      if (manhattan(u, o) > def.range) continue;
+      if (shape === 'ring8' && !wantAlly) {
+        // ring8 不含中心格：若周围八格没有任何敌人则不是合法落点，避免空大
+        const cells = areaCells('ring8', u, o.col, o.row);
+        if (!st.units.some(x => x.alive && x.side === 'enemy' && cells.includes(cellKey(x.col, x.row)))) continue;
+      }
+      out.push(cellKey(o.col, o.row));
     }
     return out;
   }
@@ -306,8 +336,10 @@ const Battle = (() => {
   /* ---------------- 开战 / 复位 ---------------- */
   function open(o) {
     opts = o;
+    sessionId++;
     if (!el.root) buildDOM();
     resizeCanvas();
+    lastStripSig = '';
     // 重置动画
     anim.clock = 0; anim.shake = 0; anim.effects = []; anim.floats = []; anim.projectiles = []; anim.tweens = []; anim.hitstop = 0;
     auto = false; speed = 1; busy = false; hover = null;
@@ -336,7 +368,6 @@ const Battle = (() => {
       auto, speed, marks: [], tacticianUsed: false,
       stats: { dmgDealt: 0, kills: 0, rounds: 0 },
     };
-    st.hoverPreview = null;
     el.ch.textContent = `第${'一二三四五六'[o.chapterId - 1]}章 · ${chapter.name}${elite ? '（精英）' : ''}`;
     // 预加载用到的图
     const urls = [];
@@ -381,7 +412,7 @@ const Battle = (() => {
     const u = unitAt(c, r);
     if (st.phase === 'deploy') {
       const sel = getSel();
-      if (sel) {
+      if (sel && sel.side === 'ally') {
         if (c <= 2) {
           if (!u) {
             sel.col = c; sel.row = r;
@@ -393,12 +424,15 @@ const Battle = (() => {
             Sound.play('select');
             refreshUI();
           }
-        } else if (!u) {
+        } else if (u) {
+          // 布阵期点击敌军：查看其情报与首领机制
+          st.sel = u.uid; Sound.play('select'); refreshUI();
+        } else {
           toast('只能布在左侧三列蓝格内');
           Sound.play('error');
         }
-      } else if (u && u.side === 'ally') {
-        st.sel = u.uid; Sound.play('select'); refreshUI();
+      } else if (u) {
+        st.sel = st.sel === u.uid ? null : u.uid; Sound.play('select'); refreshUI();
       }
       return;
     }
@@ -449,7 +483,6 @@ const Battle = (() => {
     if (auto && st.phase === 'player') return;
     const u = st.units.find(x => x.uid === uid && x.alive);
     if (!u) return;
-    if (st.phase === 'deploy' && u.side !== 'ally') return;
     st.sel = uid; st.mode = 'idle';
     Sound.play('select');
     refreshUI();
@@ -457,14 +490,15 @@ const Battle = (() => {
 
   /* ---------------- 玩家操作 ---------------- */
   async function doMove(u, rc) {
+    const sid = sessionId;
     if (busy || !u.alive || u.moved || u.acted) return;
     const { prev } = bfs(u);
     const path = pathFrom(cellKey(u.col, u.row), cellKey(rc.c, rc.r), prev);
     if (!path.length) return;
     busy = true; st.mode = 'idle';
     const from = { c: u.col, r: u.row };
-    st.hoverPreview = null;
     await walkAlong(u, path);
+    if (stale(sid)) return;
     u.col = rc.c; u.row = rc.r; u.moved = true; u.moveFrom = from;
     st.reachable = [];
     busy = false;
@@ -473,11 +507,14 @@ const Battle = (() => {
   }
 
   async function walkAlong(u, path) {
+    const sid = sessionId;
     for (const step of path) {
+      if (stale(sid)) return;
       const a = cellCenter(u.col, u.row), b = cellCenter(step.c, step.r);
       const dx = b.x - a.x, dy = b.y - a.y;
       u.frame = u.frame === 1 ? 2 : 1;
       await tween(u, { vx: dx, vy: dy }, 150, 'linear', () => { u.col = step.c; u.row = step.r; u.vx = 0; u.vy = 0; });
+      if (stale(sid)) return;
       u.frame = u.frame === 1 ? 2 : 1; // 交替步行帧
       Sound.play('step');
     }
@@ -485,6 +522,7 @@ const Battle = (() => {
   }
 
   async function undoMove() {
+    const sid = sessionId;
     const u = getSel();
     if (busy || !u || u.acted || !u.moved || !u.moveFrom) return;
     if (unitAt(u.moveFrom.c, u.moveFrom.r)) { toast('原位已被占据，无法撤回'); return; }
@@ -494,13 +532,15 @@ const Battle = (() => {
     let path = pathFrom(cellKey(u.col, u.row), cellKey(dest.c, dest.r), prev);
     if (!path.length) path = [{ c: dest.c, r: dest.r }];
     await walkAlong(u, path);
+    if (stale(sid)) return;
     u.col = dest.c; u.row = dest.r; u.moved = false; u.moveFrom = null;
     busy = false; Sound.play('cancel');
     refreshUI();
   }
 
-  async function doAttack(u, target) {
-    if (busy || !u.alive || !target.alive || u.acted) return;
+  async function doAttack(u, target, autoCall = false) {
+    const sid = sessionId;
+    if ((busy && !autoCall) || !u.alive || !target.alive || u.acted) return;
     busy = true; st.mode = 'idle'; st.skillIdx = 0;
     const dist = manhattan(u, target);
     Sound.play(dist >= 2 ? 'arrow' : 'slash');
@@ -510,18 +550,24 @@ const Battle = (() => {
       const a = cellCenter(u.col, u.row), b = cellCenter(target.col, target.row);
       const dx = (b.x - a.x) * 0.42, dy = (b.y - a.y) * 0.42;
       await tween(u, { vx: dx, vy: dy }, 130, 'easeOut');
+      if (stale(sid)) return;
       spawnSlash(b.x, b.y - 24 * rowScale(target.row), u.side === 'ally' ? '#ffe6a8' : '#ff9a8a');
       const r = calcDamage(u, target, { mult: 1, isNormal: true });
       applyHit(u, target, r);
       await sleep(220);
+      if (stale(sid)) return;
       await tween(u, { vx: 0, vy: 0 }, 160, 'easeIn');
+      if (stale(sid)) return;
     } else {
       await sleep(150);
+      if (stale(sid)) return;
       spawnProjectile(u, target, u.role === '射手' ? 'arrow' : 'orb', u.side === 'ally' ? '#ffe6a8' : '#ff8f7f');
       await sleep(210);
+      if (stale(sid)) return;
       const r = calcDamage(u, target, { mult: 1, isNormal: true });
       applyHit(u, target, r);
       await sleep(180);
+      if (stale(sid)) return;
     }
     u.frame = 0;
     u.acted = true; u.moved = true;
@@ -531,16 +577,22 @@ const Battle = (() => {
     await postAction();
   }
 
-  async function doSkill(u, idx, tc, tr) {
+  async function doSkill(u, idx, tc, tr, autoCall = false) {
+    const sid = sessionId;
     const sk = u.skills[idx];
-    if (busy || !u.alive || u.acted || !sk || !sk.unlocked || sk.used) return;
+    if ((busy && !autoCall) || !u.alive || u.acted || !sk || !sk.unlocked || sk.used) return;
     const def = sk.def, e = def.e;
+    const shape = skillShapeOf(e);
+    const support = e.type === 'heal' || e.type === 'guard';
+    const preCells = areaCells(shape, u, tc, tr);
+    // 预检：范围技能若无任何有效目标，不消耗次数与行动
+    const hasTarget = preCells.some(k => { const q = parseKey(k); const t = unitAt(q.c, q.r); return t && t.alive && t.side === (support ? 'ally' : 'enemy'); });
+    if (!hasTarget) { if (!autoCall) { toast('该位置没有可作用的目标'); Sound.play('error'); } return; }
     busy = true; st.mode = 'idle';
     sk.used = true;
     u.frame = 4;
     const kind = skillFxKind(def);
-    const cells = areaCells(e.shape, u, tc, tr).map(parseKey);
-    const support = e.type === 'heal' || e.type === 'guard';
+    const cells = preCells.map(parseKey);
     const primary = unitAt(tc, tr);
     let targets = cells.map(({ c, r }) => unitAt(c, r)).filter(t => t && t.alive && t.side === (support ? 'ally' : 'enemy'));
     targets.sort((a, b) => (a === primary ? -1 : 0) - (b === primary ? -1 : 0));
@@ -552,6 +604,7 @@ const Battle = (() => {
     soundForKind(kind);
     u.frame = 4;
     await sleep(260);
+    if (stale(sid)) return;
     // 目标逐格特效
     if (kind === 'thunder') {
       for (const t of targets) { const p = cellCenter(t.col, t.row); spawnBolt(p.x, p.y); spawnBurst(p.x, p.y - 20, '#cfe6ff', 10, 150); }
@@ -560,6 +613,7 @@ const Battle = (() => {
     } else if (kind === 'arrow') {
       for (const t of targets) spawnProjectile(u, t, 'arrow', '#ffe6a8', 0.8);
       await sleep(240);
+      if (stale(sid)) return;
     } else if (kind === 'shield') {
       for (const t of targets) { const p = cellCenter(t.col, t.row); spawnDome(p.x, p.y, '#ffe08a'); }
     } else if (kind === 'heal') {
@@ -574,10 +628,14 @@ const Battle = (() => {
       for (const t of targets) { const p = cellCenter(t.col, t.row); spawnRing(p.x, p.y, '#c9a2ff', 14, 84); spawnBurst(p.x, p.y - 16, '#b58cff', 10, 140); }
     }
     await sleep(kind === 'thunder' || kind === 'fire' ? 160 : 80);
+    if (stale(sid)) return;
     // 结算
-    const skillTeamMult = (u.side === 'ally' && st.units.some(a => a.alive && a.side === 'ally' && a.passive && a.passive.code === 'tactician' && a.acted === false)) ? 1 : 1;
+    const stMap = { stun: 'stun', weaken: 'weaken', burn: 'burn', '眩晕': 'stun', '虚弱': 'weaken', '灼烧': 'burn' };
+    const stKind = support ? null : (stMap[e.type] || stMap[e.status] || null);
+    let anyHit = false;
     for (const t of targets) {
-      const isPrimary = t === primary;
+      if (stale(sid)) return;
+      const isPrimary = (t === primary) || shape === 'ring8';
       if (support) {
         if (e.type === 'heal') {
           const amount = Math.round(t.maxHp * e.heal);
@@ -596,22 +654,25 @@ const Battle = (() => {
       const mult = isPrimary ? e.mult : e.mult * e.splash;
       const r = calcDamage(u, t, { mult, isSkill: true });
       applyHit(u, t, r, { isSkill: true });
-      if (!support) st.stats.dmgDealt += r.dmg;
-      // 状态：只施加给主目标（或全部目标若为单格形状）
-      if (t.alive && (isPrimary || cells.length === 1)) {
-        if (e.type === 'stun') { applyStatus(t, 'stun', 1); Sound.play('stun'); }
-        else if (e.type === 'weaken') { applyStatus(t, 'weaken', e.dur || 1); Sound.play('weaken'); }
-        else if (e.type === 'burn') { applyStatus(t, 'burn', e.dur || 2); Sound.play('fire'); }
-        // 谋士被动 奇谋制敌
-        if (u.passive && u.passive.code === 'disruptor') { applyStatus(t, 'atkDown', 1); }
+      anyHit = true;
+      // 状态：范围/全场附带状态对全部命中目标生效（含 e.status 文本映射，如公孙胜「虚弱」）
+      if (t.alive) {
+        if (stKind) {
+          applyStatus(t, stKind, e.dur || 1);
+          Sound.play(stKind === 'stun' ? 'stun' : stKind === 'weaken' ? 'weaken' : 'fire');
+        }
+        // 谋士被动 奇谋制敌：对所有命中的敌人施加压制
+        if (u.passive && u.passive.code === 'disruptor') applyStatus(t, 'atkDown', 1);
       }
       await sleep(90);
+      if (stale(sid)) return;
     }
-    // 方腊半血触发
-    for (const t of targets) {
-      if (t.alive && t.mech === 'rally' && !t._rallied && t.hp < t.maxHp * 0.5) await bossRally(t);
+    // 运筹帷幄：全队首次伤害型技能，整次施法全部目标结算完毕后才消耗加成
+    if (anyHit && u.side === 'ally' && !st.tacticianUsed && st.units.some(a => a.alive && a.side === 'ally' && a.passive && a.passive.code === 'tactician')) {
+      st.tacticianUsed = true;
     }
     await sleep(260);
+    if (stale(sid)) return;
     u.frame = 0;
     u.acted = true; u.moved = true;
     st.sel = null;
@@ -649,15 +710,19 @@ const Battle = (() => {
   }
 
   async function postAction() {
-    if (st.phase === 'over') return;
+    const sid = sessionId;
+    if (!st || st.phase === 'over') return;
+    await flushBossRally();
+    if (stale(sid) || st.phase === 'over') return;
     if (checkEnd()) return;
     const allies = aliveOf('ally');
     if (allies.length && allies.every(a => a.acted)) {
       await sleep(420);
-      if (!auto) endPlayerTurn();
-      else endPlayerTurn();
+      if (stale(sid)) return;
+      endPlayerTurn();
     } else if (auto) {
-      setTimeout(() => { if (auto && st.phase === 'player' && !busy) runAutoPlayerPhase(); }, 60);
+      // 自动战斗统一由 autoNext 串行循环驱动；此处仅在有动作在途时唤醒（重复调用由循环锁去重）
+      runAutoPlayerPhase();
     }
   }
 
@@ -675,7 +740,9 @@ const Battle = (() => {
     if (pa && pa.code === 'vanguard' && isAdjacentAllyCount(attacker) < 2) atk *= 1.08;
     if (attacker.statuses.atkDown) atk *= 0.92;
     let mult = o.mult != null ? o.mult : 1;
-    if (o.isSkill && pa && pa.code === 'tactician' && !st.tacticianUsed) { mult *= 1.08; st.tacticianUsed = true; }
+    // 运筹帷幄：全队首次伤害型名将技 +8%（由任意存活友军携带即可；整次施法结束后才消耗）
+    if (o.isSkill && attacker.side === 'ally' && !st.tacticianUsed
+        && st.units.some(a => a.alive && a.side === 'ally' && a.passive && a.passive.code === 'tactician')) mult *= 1.08;
     let cm = 1;
     if (ROLES[attacker.role] && ROLES[attacker.role].counters === defender.role) cm = COUNTER_HI;
     else if (ROLES[defender.role] && ROLES[defender.role].counters === attacker.role) cm = COUNTER_LO;
@@ -697,6 +764,8 @@ const Battle = (() => {
     return { dmg, crit, cm };
   }
 
+  // 统一受击管线：护盾吸收 → 扣血 → 飘字/受击表现 → 倒下或半血机制（百炼筋骨 / 方腊号令）
+  // attacker 可为 null（灼烧、毒发、羁绊等无来源伤害）；o.raw 跳过命中特效与音效
   function applyHit(attacker, target, r, o = {}) {
     const p = cellCenter(target.col, target.row);
     const rs = rowScale(target.row);
@@ -704,20 +773,25 @@ const Battle = (() => {
     let remain = r.dmg, absorbed = 0;
     if (target.shield > 0) { absorbed = Math.min(target.shield, remain); target.shield -= absorbed; remain -= absorbed; }
     target.hp = Math.max(0, target.hp - remain);
-    target.flash = 1;
+    target.flash = 1; target.healFlash = 0;
     target.shakeX = 1;
-    if (attacker.side === 'ally') st.stats.dmgDealt += remain;
+    const allyAtk = !!attacker && attacker.side === 'ally';
+    if (allyAtk) st.stats.dmgDealt += remain;
     if (remain > 0) {
-      const color = r.crit ? '#ffe15a' : (attacker.side === 'ally' ? '#fff1d0' : '#ff8d7e');
-      addFloat(p.x, p.y - 70 * rs, (r.crit ? '暴击 ' : '') + remain, color, r.crit ? 30 : 22, r.crit);
+      const color = r.crit ? '#ffe15a' : (o.color || (allyAtk ? '#fff1d0' : '#ff8d7e'));
+      addFloat(p.x, p.y - 70 * rs, (r.crit ? '暴击 ' : '') + remain, color, r.crit ? 30 : (o.size || 22), r.crit);
     }
     if (absorbed > 0) addFloat(p.x + 26, p.y - 50 * rs, `护盾 -${absorbed}`, '#9fe0ff', 16, false, 700);
     if (r.cm > 1) addFloat(p.x - 30, p.y - 92 * rs, '克制', '#ffe6a8', 15, false, 800);
     else if (r.cm < 1) addFloat(p.x - 30, p.y - 92 * rs, '被克', '#b9a9c9', 14, false, 800);
-    target.frame = target.sheet ? 5 : target.frame;
-    spawnBurst(p.x, p.y - 20 * rs, r.crit ? '#ffe15a' : '#ffd9a0', r.crit ? 16 : 8, r.crit ? 190 : 130);
-    if (r.crit) { anim.shake = Math.min(1, anim.shake + 0.55); anim.hitstop = performance.now() + 70; Sound.play('crit'); }
-    else { anim.shake = Math.min(1, anim.shake + 0.22); Sound.play('hit'); }
+    if (target.sheet && target.alive) { target.frame = 5; target._hitUntil = anim.clock + 320; }
+    if (!o.raw) {
+      spawnBurst(p.x, p.y - 20 * rs, r.crit ? '#ffe15a' : '#ffd9a0', r.crit ? 16 : 8, r.crit ? 190 : 130);
+      if (r.crit) { anim.shake = Math.min(1, anim.shake + 0.55); anim.hitstop = performance.now() + 70; Sound.play('crit'); }
+      else { anim.shake = Math.min(1, anim.shake + 0.22); Sound.play('hit'); }
+    } else {
+      anim.shake = Math.min(1, anim.shake + 0.25);
+    }
     if (target.hp <= 0) {
       killUnit(target);
     } else {
@@ -730,6 +804,7 @@ const Battle = (() => {
         addFloat(p.x, p.y - 104 * rs, `护盾 +${sh}`, '#9fe0ff', 19);
         Sound.play('shield');
       }
+      queueBossRally(target);
     }
     refreshUI(true);
   }
@@ -739,7 +814,7 @@ const Battle = (() => {
     const before = t.hp;
     t.hp = Math.min(t.maxHp, t.hp + amount);
     addFloat(p.x, p.y - 70 * rowScale(t.row), `+${t.hp - before}`, '#8dffc0', 22);
-    t.flash = -1;
+    t.healFlash = 1;
     refreshUI(true);
   }
 
@@ -755,6 +830,7 @@ const Battle = (() => {
   function killUnit(u) {
     if (!u.alive) return;
     u.alive = false; u.dying = true; u.hp = 0; u.shield = 0;
+    u.statuses = {}; u._hitUntil = 0; u.flash = 0; u.healFlash = 0;
     u.frame = u.sheet ? 6 : u.frame;
     const p = cellCenter(u.col, u.row);
     spawnBurst(p.x, p.y - 20, u.side === 'ally' ? '#ffb199' : '#ffe6a8', 22, 210);
@@ -765,7 +841,6 @@ const Battle = (() => {
     if (u.side === 'enemy') st.stats.kills++;
     if (st.sel === u.uid) st.sel = null;
     // 尸体渐隐
-    const start = anim.clock;
     addTween({ dur: 900, fn: (k) => { u.visAlpha = Math.max(0, 1 - k); }, done: () => { u.dying = false; u.visAlpha = 0; } });
     refreshUI(true);
   }
@@ -781,6 +856,7 @@ const Battle = (() => {
   }
   async function finish(win, reason) {
     if (!st || st.phase === 'over') return;
+    const sid = sessionId;
     st.phase = 'over';
     st.stats.rounds = st.round;
     busy = true;
@@ -794,50 +870,61 @@ const Battle = (() => {
       aliveAllies: aliveOf('ally').length,
     };
     await sleep(900);
-    if (!st) return; // 结算前已被外部关闭（例如直接离开战斗页）
+    if (stale(sid)) return; // 结算前已被外部关闭（例如直接离开战斗页）
     busy = false;
     if (opts && opts.onEnd) opts.onEnd(result);
   }
 
   /* ---------------- 敌方回合 ---------------- */
   async function runEnemyPhase() {
+    const sid = sessionId;
     if (!st || st.phase !== 'player') return;
     st.phase = 'enemy';
     st.reachable = [];
     refreshUI();
     banner('敌方回合', 'enemy');
     await sleep(560);
+    if (stale(sid)) return;
     for (const e of aliveOf('enemy')) {
       if (st.phase === 'over') return;
       await enemyAct(e);
+      if (stale(sid) || st.phase === 'over') return;
       await sleep(120);
+      if (stale(sid)) return;
     }
     if (st.phase === 'over') return;
-    // 史文恭毒箭：结算上一回合的标记
+    // 史文恭毒箭：结算上一回合的标记（移动躲避或毒发后清除「标记」状态）
     await resolveMarks();
-    if (st.phase === 'over') return;
-    // Boss 机制（偶数回合）
+    if (stale(sid) || st.phase === 'over') return;
+    // Boss 机制（偶数回合）；本回合被眩晕的首领跳过机制技
     if (st.round % 2 === 0) {
       for (const b of aliveOf('enemy')) {
         if (!b.isBoss || !b.mech) continue;
+        if (b._stunnedTurn === st.round) continue;
         await bossSpecial(b);
-        if (st.phase === 'over') return;
+        if (stale(sid) || st.phase === 'over') return;
       }
     }
     // 回合结束效果（灼烧、状态衰减）
     await endOfRoundEffects();
-    if (st.phase === 'over') return;
+    if (stale(sid) || st.phase === 'over') return;
     if (checkEnd()) return;
-    // 新回合
+    // 新回合：先递增回合数并立即判定 30 回合上限（第 30 回合结束未全灭即判负）
     st.round++;
+    if (checkEnd()) return;
     for (const u of st.units) {
       if (!u.alive) continue;
       u.moved = false; u.acted = false; u.moveFrom = null;
       if (u.side === 'ally' && u.statuses.stun) {
-        delete u.statuses.stun;
-        u.acted = true;
-        const p = cellCenter(u.col, u.row);
-        addFloat(p.x, p.y - 96 * rowScale(u.row), '眩晕中', '#ffe08a', 18, false, 900);
+        // 友军眩晕：保留状态至整个我方回合结束以便界面显示（眩标/底栏/命令栏文案）
+        const sk = u.statuses.stun;
+        if (sk.skipped) { delete u.statuses.stun; }
+        else {
+          sk.skipped = true;
+          u.acted = true;
+          const p = cellCenter(u.col, u.row);
+          addFloat(p.x, p.y - 96 * rowScale(u.row), '眩晕中', '#ffe08a', 18, false, 900);
+        }
       }
     }
     st.phase = 'player';
@@ -846,13 +933,15 @@ const Battle = (() => {
     banner('我方回合', 'ally');
     Sound.play('horn');
     refreshUI();
-    await sleep(320);
     if (auto) runAutoPlayerPhase();
+    await sleep(320);
   }
 
   async function enemyAct(e) {
+    const sid = sessionId;
     if (!e.alive) return;
     if (e.statuses.stun) {
+      e._stunnedTurn = st.round;
       delete e.statuses.stun;
       const p = cellCenter(e.col, e.row);
       addFloat(p.x, p.y - 96 * rowScale(e.row), '眩晕中', '#ffe08a', 18, false, 900);
@@ -865,7 +954,7 @@ const Battle = (() => {
     let target = targets.slice().sort((a, b) => (manhattan(e, a) - manhattan(e, b)) || (a.hp - b.hp))[0];
     if (e.isBoss && (e.mech === 'formationShield')) {
       // 祝朝奉守在原地
-    } else if (manhattan(e, target) > e.range && !e.guardHold) {
+    } else if (manhattan(e, target) > e.range) {
       const { dist, prev } = bfs(e);
       let best = null, bestScore = Infinity;
       for (const [k, d] of dist) {
@@ -879,11 +968,12 @@ const Battle = (() => {
         const path = pathFrom(cellKey(e.col, e.row), cellKey(best.c, best.r), prev);
         if (path.length) {
           await walkAlong(e, path);
+          if (stale(sid)) return;
           e.moved = true;
         }
       }
     }
-    if (st.phase === 'over' || !e.alive) return;
+    if (stale(sid) || st.phase === 'over' || !e.alive) return;
     if (manhattan(e, target) <= e.range) {
       e.frame = 3;
       const dist = manhattan(e, target);
@@ -891,18 +981,24 @@ const Battle = (() => {
       if (dist <= 1) {
         const a = cellCenter(e.col, e.row), b = cellCenter(target.col, target.row);
         await tween(e, { vx: (b.x - a.x) * 0.4, vy: (b.y - a.y) * 0.4 }, 140, 'easeOut');
+        if (stale(sid) || st.phase === 'over') return;
         spawnSlash(b.x, b.y - 24 * rowScale(target.row), '#ff9a8a');
         const r = calcDamage(e, target, { mult: 1, isNormal: true });
         applyHit(e, target, r);
         await sleep(220);
+        if (stale(sid) || st.phase === 'over') return;
         await tween(e, { vx: 0, vy: 0 }, 160, 'easeIn');
+        if (stale(sid) || st.phase === 'over') return;
       } else {
         await sleep(140);
+        if (stale(sid) || st.phase === 'over') return;
         spawnProjectile(e, target, e.role === '射手' ? 'arrow' : 'orb', '#ff8f7f');
         await sleep(220);
+        if (stale(sid) || st.phase === 'over') return;
         const r = calcDamage(e, target, { mult: 1, isNormal: true });
         applyHit(e, target, r);
         await sleep(160);
+        if (stale(sid) || st.phase === 'over') return;
       }
       e.frame = 0;
     }
@@ -910,40 +1006,53 @@ const Battle = (() => {
   }
 
   async function resolveMarks() {
+    const sid = sessionId;
     const remaining = [];
     for (const m of st.marks) {
-      if (m.round >= st.round) { remaining.push(m); continue; }
       const u = st.units.find(x => x.uid === m.uid);
-      if (u && u.alive && u.col === m.c && u.row === m.r) {
-        const p = cellCenter(u.col, u.row);
-        addFloat(p.x, p.y - 110 * rowScale(u.row), '毒发', '#9fe08a', 20);
-        spawnBurst(p.x, p.y - 20, '#8fe07a', 14, 150);
-        Sound.play('hit');
-        const dmg = Math.max(1, Math.round(u.maxHp * 0.16));
-        applyRawDamage(u, dmg, '#8fe07a');
-        if (u.hp <= 0) killUnit(u);
-        updateHpBarsOnly();
-        refreshUI(true);
-        await sleep(260);
-        if (!aliveOf('ally').length) { finish(false, '全员倒下'); return; }
-      }
+      if (!u || !u.alive) continue; // 目标已倒下，标记作废
+      if (u.col !== m.c || u.row !== m.r) { delete u.statuses.mark; continue; } // 已移动躲开毒发，标记解除
+      if (m.round >= st.round) { remaining.push(m); continue; }
+      delete u.statuses.mark;
+      const p = cellCenter(u.col, u.row);
+      addFloat(p.x, p.y - 110 * rowScale(u.row), '毒发', '#9fe08a', 20);
+      spawnBurst(p.x, p.y - 20, '#8fe07a', 14, 150);
+      Sound.play('hit');
+      const dmg = Math.max(1, Math.round(u.maxHp * 0.16));
+      applyRawDamage(u, dmg, '#8fe07a');
+      refreshUI(true);
+      await sleep(260);
+      if (stale(sid)) return;
+      if (!aliveOf('ally').length) { finish(false, '全员倒下'); return; }
     }
     st.marks = remaining;
   }
 
-  function applyRawDamage(target, dmg, color) {
-    let remain = dmg, absorbed = 0;
-    if (target.shield > 0) { absorbed = Math.min(target.shield, remain); target.shield -= absorbed; remain -= absorbed; }
-    target.hp = Math.max(0, target.hp - remain);
-    target.flash = 1; target.shakeX = 1;
-    const p = cellCenter(target.col, target.row);
-    addFloat(p.x, p.y - 70 * rowScale(target.row), String(remain), color || '#fff1d0', 22, false);
-    if (absorbed > 0) addFloat(p.x + 24, p.y - 50 * rowScale(target.row), `护盾 -${absorbed}`, '#9fe0ff', 15, false, 700);
-    anim.shake = Math.min(1, anim.shake + 0.25);
+  // 无来源伤害（灼烧/毒发/羁绊/首领范围技）：走统一受击管线，享受阵盾减伤、护盾吸收、百炼筋骨与半血号令触发
+  function applyRawDamage(target, dmg, color, o = {}) {
+    let d = Math.max(1, Math.round(dmg));
+    if (!o.ignoreFormation && target.boss && target.mech === 'formationShield' && st.units.some(u => u.alive && u.guard)) {
+      d = Math.max(1, Math.round(d * 0.55));
+    }
+    applyHit(null, target, { dmg: d, crit: false, cm: 1 }, { raw: true, color: color || '#fff1d0', size: o.size || 22 });
   }
-  function updateHpBarsOnly() { /* 血条在 refreshUI(true) 时更新 */ }
+
+  // 方腊「山寨号令」：任意伤害途径（普攻/技能/灼烧/羁绊）首次打到半血以下即在统一管线中入队，由动作收尾处触发
+  function queueBossRally(t) {
+    if (t && t.alive && t.mech === 'rally' && !t._rallied && !t._rallyQueued && t.hp < t.maxHp * 0.5) t._rallyQueued = true;
+  }
+  async function flushBossRally() {
+    if (!st) return;
+    const sid = sessionId;
+    for (const u of st.units) {
+      if (!u._rallyQueued) continue;
+      u._rallyQueued = false;
+      if (u.alive && !u._rallied) { await bossRally(u); if (stale(sid)) return; }
+    }
+  }
 
   async function bossSpecial(b) {
+    const sid = sessionId;
     const heroes = aliveOf('ally');
     if (!heroes.length || st.round % 2 !== 0) return;
     if (b.mech === 'moraleBreak') {
@@ -951,57 +1060,66 @@ const Battle = (() => {
       const cand = heroes.filter(h => manhattan(b, h) <= 4).sort((a, c) => (c.col - a.col) || (a.hp - c.hp))[0];
       if (!cand) return;
       await bossCastStart(b, '督战令');
+      if (stale(sid)) return;
       const p = cellCenter(cand.col, cand.row);
       spawnProjectile(b, cand, 'orb', '#ff7a6a');
       await sleep(260);
+      if (stale(sid)) return;
       spawnRing(p.x, p.y, '#ff7a6a', 14, 96);
-      const dmg = Math.max(1, Math.round(b.atk * 1.1));
-      applyRawDamage(cand, dmg, '#ff9a8a'); Sound.play('hit');
-      if (cand.hp <= 0) killUnit(cand); else applyStatus(cand, 'weaken', 1);
+      // 走统一伤害计算：首领身上的虚弱/压制减攻与职业克制一致生效
+      const r = calcDamage(b, cand, { mult: 1.1, isSkill: true, canCrit: false });
+      applyHit(b, cand, r, { isSkill: true, color: '#ff9a8a' });
+      if (cand.alive) applyStatus(cand, 'weaken', 1);
       refreshUI(true); await sleep(360);
+      if (stale(sid)) return;
       if (!aliveOf('ally').length) finish(false, '全员倒下');
     } else if (b.mech === 'formationShield') {
       // 祝朝奉：闭门合围 —— 近身眩晕
       const adj = heroes.filter(h => manhattan(b, h) === 1);
       if (!adj.length) return;
       await bossCastStart(b, '闭门合围');
+      if (stale(sid)) return;
       for (const t of adj) {
         const p = cellCenter(t.col, t.row);
         spawnSlash(p.x, p.y - 24 * rowScale(t.row), '#ff9a8a', 1.8);
         const r = calcDamage(b, t, { mult: 1.2, isSkill: true, canCrit: false });
-        applyHit(b, t, r, { isSkill: true });
-        if (t.hp <= 0) { killUnit(t); continue; }
-        applyStatus(t, 'stun', 1); Sound.play('stun');
+        applyHit(b, t, r, { isSkill: true, color: '#ff9a8a' });
+        if (t.alive) { applyStatus(t, 'stun', 1); Sound.play('stun'); }
         await sleep(120);
+        if (stale(sid)) return;
       }
       await sleep(300);
+      if (stale(sid)) return;
       if (!aliveOf('ally').length) finish(false, '全员倒下');
     } else if (b.mech === 'markedShot') {
       // 史文恭：毒箭点名 —— 标记五格内最远好汉
       const cand = heroes.filter(h => manhattan(b, h) <= 5).sort((a, c) => manhattan(b, c) - manhattan(b, a))[0];
       if (!cand) return;
       await bossCastStart(b, '毒箭点名');
+      if (stale(sid)) return;
       spawnProjectile(b, cand, 'arrow', '#9fe08a');
       await sleep(260);
+      if (stale(sid)) return;
       const p = cellCenter(cand.col, cand.row);
       spawnRing(p.x, p.y, '#8fe07a', 14, 96);
       spawnSlash(p.x, p.y - 24 * rowScale(cand.row), '#8fe07a', 1.4);
-      Sound.play('arrow'); Sound.play('hit');
-      const dmg = Math.max(1, Math.round(b.atk * 1.25));
-      applyRawDamage(cand, dmg, '#8fe07a');
-      if (cand.hp <= 0) { killUnit(cand); }
-      else {
+      Sound.play('arrow');
+      const r = calcDamage(b, cand, { mult: 1.25, isSkill: true, canCrit: false });
+      applyHit(b, cand, r, { isSkill: true, color: '#8fe07a' });
+      if (cand.alive) {
         applyStatus(cand, 'mark', 2);
         st.marks.push({ uid: cand.uid, c: cand.col, r: cand.row, round: st.round });
         addFloat(p.x, p.y - 122 * rowScale(cand.row), '下回合需移动！', '#9fe08a', 15, false, 1500);
       }
       refreshUI(true); await sleep(320);
+      if (stale(sid)) return;
       if (!aliveOf('ally').length) finish(false, '全员倒下');
     } else if (b.mech === 'rally') {
       // 方腊：江火连营 —— 近处十字五格灼烧
-      const cand = heroes.filter(h => manhattan(b, h) <= b.range).sort((a, c) => manhattan(b, a) - manhattan(b, c))[0];
+      const cand = heroes.filter(h => manhattan(b, h) <= b.range).sort((a, c) => (manhattan(b, a) - manhattan(b, c)) || (a.hp - c.hp))[0];
       if (!cand) return;
       await bossCastStart(b, '江火连营');
+      if (stale(sid)) return;
       const keys = areaCells('cross5', b, cand.col, cand.row);
       for (const k of keys) {
         const { c, r } = parseKey(k);
@@ -1014,12 +1132,14 @@ const Battle = (() => {
         const t = unitAt(c, r);
         if (t && t.side === 'ally' && t.alive) {
           const r0 = calcDamage(b, t, { mult: 0.68, isSkill: true, canCrit: false });
-          applyHit(b, t, r0);
-          if (t.hp <= 0) killUnit(t); else applyStatus(t, 'burn', 2);
+          applyHit(b, t, r0, { isSkill: true, color: '#ff9a8a' });
+          if (t.alive) applyStatus(t, 'burn', 2);
           await sleep(100);
+          if (stale(sid)) return;
         }
       }
       await sleep(300);
+      if (stale(sid)) return;
       if (!aliveOf('ally').length) finish(false, '全员倒下');
     }
   }
@@ -1033,19 +1153,22 @@ const Battle = (() => {
     await sleep(420);
   }
 
+  // 方腊半血「山寨号令」：与文案对齐，对全体梁山单位造成一次 12% 攻击的范围伤害，并获得 15% 护盾
   async function bossRally(b) {
+    const sid = sessionId;
     b._rallied = true;
     await bossCastStart(b, '山寨号令');
+    if (stale(sid)) return;
     const p = cellCenter(b.col, b.row);
     Sound.play('thunder');
     anim.shake = 1;
     for (const t of aliveOf('ally')) {
       const tp = cellCenter(t.col, t.row);
       spawnRing(tp.x, tp.y, '#ff7a6a', 10, 80);
-      const dmg = Math.max(1, Math.round(b.atk * 1.0));
-      applyRawDamage(t, dmg, '#ff9a8a');
-      if (t.hp <= 0) killUnit(t);
+      const r = calcDamage(b, t, { mult: 0.12, isSkill: true, canCrit: false });
+      applyHit(b, t, r, { isSkill: true, color: '#ff9a8a' });
       await sleep(70);
+      if (stale(sid)) return;
     }
     const sh = Math.round(b.maxHp * 0.15);
     b.shield += sh;
@@ -1053,10 +1176,12 @@ const Battle = (() => {
     Sound.play('shield');
     refreshUI(true);
     await sleep(360);
+    if (stale(sid)) return;
     if (!aliveOf('ally').length) finish(false, '全员倒下');
   }
 
   async function endOfRoundEffects() {
+    const sid = sessionId;
     for (const u of st.units) {
       if (!u.alive) continue;
       // 灼烧
@@ -1066,12 +1191,13 @@ const Battle = (() => {
           const dmg = Math.max(1, Math.round(u.maxHp * 0.08));
           const p = cellCenter(u.col, u.row);
           spawnBurst(p.x, p.y - 14, '#ff8a3c', 8, 130);
+          Sound.play('hit');
           applyRawDamage(u, dmg, '#ff9a4a');
-          if (u.hp <= 0) killUnit(u);
           s.turns--;
           if (s.turns <= 0) delete u.statuses.burn;
           refreshUI(true);
           await sleep(130);
+          if (stale(sid)) return;
         }
       }
       // 虚弱 / 压制 衰减
@@ -1083,10 +1209,15 @@ const Battle = (() => {
           if (s.turns <= 0) delete u.statuses[name];
         }
       }
-      // 标记：若已移动则解除
+    }
+    // 灼烧打到半血同样触发方腊号令
+    await flushBossRally();
+    if (stale(sid)) return;
+    // 标记：若已移动或记录已失效则清除状态
+    for (const u of st.units) {
       if (u.statuses.mark && u.side === 'ally') {
-        const m = st.marks.find(x => x.uid === u.uid);
-        if (m && (m.c !== u.col || m.r !== u.row)) { delete u.statuses.mark; }
+        const m = st.marks.find(x => x.uid === u.uid && x.c === u.col && x.r === u.row);
+        if (!m) delete u.statuses.mark;
       }
     }
     refreshUI(true);
@@ -1125,9 +1256,11 @@ const Battle = (() => {
         u.maxHp += add; u.hp += add;
       }
     }
-    const lowest = aliveOf('ally').sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
-    const ward = allies.find(a => a.passive && a.passive.code === 'ward');
-    if (ward && lowest) {
+    // 阵图护佑：按实际生命值（而非血量比例）找生命最低的友军；多名 ward 各自生效
+    const wards = allies.filter(a => a.passive && a.passive.code === 'ward');
+    for (const ward of wards) {
+      const lowest = aliveOf('ally').slice().sort((a, b) => (a.hp - b.hp) || (a.hp / a.maxHp - b.hp / b.maxHp))[0];
+      if (!lowest) continue;
       const sh = Math.round(lowest.maxHp * (ward.passive.shieldRatio || 0.12));
       lowest.shield += sh;
       const p = cellCenter(lowest.col, lowest.row);
@@ -1143,6 +1276,7 @@ const Battle = (() => {
 
   /* ---------------- 羁绊合击 ---------------- */
   async function triggerBonds() {
+    const sid = sessionId;
     const teamRanks = st.units.filter(u => u.side === 'ally').map(u => u.ref.rank);
     const totalAtk = st.units.filter(u => u.side === 'ally').reduce((s, u) => s + u.atk, 0);
     for (const bond of DB.bonds) {
@@ -1166,15 +1300,20 @@ const Battle = (() => {
         const p = cellCenter(t.col, t.row);
         spawnSlash(p.x, p.y - 24 * rowScale(t.row), '#ffe6a8', 1.8);
         spawnRing(p.x, p.y, '#ffe08a', 12, 96);
-        const dmg = Math.max(1, Math.round(totalAtk * bond.ratio * 0.5));
+        // 与羁绊文案一致：全队攻击总和 × 羁绊系数（统一受击管线含阵盾减伤）
+        const dmg = Math.max(1, Math.round(totalAtk * bond.ratio));
         applyRawDamage(t, dmg, '#ffe6a8');
-        if (t.hp <= 0) killUnit(t);
         await sleep(120);
+        if (stale(sid)) return false;
       }
       banner(bond.name, 'ally');
       refreshUI(true);
-      await sleep(520);
+      await sleep(360);
+      if (stale(sid)) return false;
+      await flushBossRally();
+      if (stale(sid)) return false;
       if (!aliveOf('enemy').length) { finish(true); return true; }
+      if (st.phase === 'over') return true;
     }
     return false;
   }
@@ -1182,6 +1321,7 @@ const Battle = (() => {
   /* ---------------- 开战 ---------------- */
   async function startBattle() {
     if (!st || st.phase !== 'deploy' || busy) return;
+    const sid = sessionId;
     busy = true;
     st.phase = 'player';
     st.sel = null; st.mode = 'idle';
@@ -1190,7 +1330,9 @@ const Battle = (() => {
     refreshUI();
     battleStartPassives();
     await sleep(520);
+    if (stale(sid)) return;
     const ended = await triggerBonds();
+    if (stale(sid)) return;
     if (ended) { busy = false; return; }
     roundStartPassives();
     busy = false;
@@ -1207,8 +1349,8 @@ const Battle = (() => {
     el.auto.textContent = auto ? '❚❚ 手动' : '▶ 自动';
     Sound.play('click');
     if (auto) {
-      if (st.phase === 'deploy') startBattle().then(() => { if (st.phase === 'player') runAutoPlayerPhase(); });
-      else if (st.phase === 'player' && !busy) runAutoPlayerPhase();
+      if (st.phase === 'deploy') startBattle();
+      else if (st.phase === 'player') runAutoPlayerPhase();
     }
   }
   function cycleSpeed() {
@@ -1221,28 +1363,42 @@ const Battle = (() => {
     if (!auto || !st || st.phase !== 'player' || busy) return;
     autoNext();
   }
+  // 自动战斗唯一串行主循环：每次只驱动一名未行动友军，动作收尾后循环继续；循环锁防止重复调度
   async function autoNext() {
+    const sid = sessionId;
     if (!auto || !st || st.phase !== 'player') return;
-    if (busy) return;
-    const allies = aliveOf('ally');
-    if (!allies.length) return;
-    const u = allies.find(a => !a.acted && !a.statuses.stun);
-    if (!u) { endPlayerTurn(); return; }
-    if (u.statuses.stun) { u.acted = true; autoNext(); return; }
+    if (st._autoRunning) return;
+    st._autoRunning = true;
     try {
-      await aiAllyTurn(u);
-    } catch (err) { console.error(err); }
-    busy = false;
-    if (st.phase === 'over') return;
-    if (checkEnd()) return;
-    if (st.phase === 'player') {
-      const rest = aliveOf('ally').filter(a => !a.acted && !a.statuses.stun);
-      if (!rest.length) { await sleep(200); endPlayerTurn(); }
-      else if (auto) { await sleep(120); autoNext(); }
+      while (auto && !stale(sid) && st.phase === 'player') {
+        const u = aliveOf('ally').find(a => !a.acted && !a.statuses.stun);
+        if (!u) break;
+        busy = true;
+        try { await aiAllyTurn(u); } catch (err) { console.error(err); }
+        if (stale(sid)) return;
+        busy = false;
+        if (st.phase !== 'player') break;
+        if (checkEnd()) break;
+        if (!auto) {
+          refreshUI();
+          break;
+        }
+        await sleep(120);
+        if (stale(sid)) return;
+      }
+    } finally {
+      if (sid === sessionId && st) { st._autoRunning = false; busy = false; }
+    }
+    if (stale(sid)) return;
+    if (st.phase === 'player' && auto) {
+      await sleep(200);
+      if (stale(sid)) return;
+      if (auto && st.phase === 'player' && aliveOf('ally').every(a => a.acted)) endPlayerTurn();
     }
   }
 
   async function aiAllyTurn(u) {
+    const sid = sessionId;
     const enemies = aliveOf('enemy');
     if (!enemies.length) return;
     const allies = aliveOf('ally');
@@ -1252,30 +1408,28 @@ const Battle = (() => {
       const def = sk.def, e = def.e;
       if (e.type === 'heal') {
         const hurt = allies.filter(a => a.hp < a.maxHp * 0.6 && manhattan(u, a) <= def.range).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
-        if (hurt) {
-          busy = false;
-          await doSkill(u, i, hurt.col, hurt.row);
-          return;
-        }
+        if (hurt) { if (auto) await doSkill(u, i, hurt.col, hurt.row, true); return; }
       }
       if (e.type === 'guard') {
         const near = allies.filter(a => manhattan(u, a) <= def.range && !(a.statuses && a.shield > 0));
         if (near.length >= 2) {
           const center = near.sort((a, b) => near.filter(x => manhattan(x, b) <= 1).length - near.filter(x => manhattan(x, a) <= 1).length)[0];
-          busy = false;
-          await doSkill(u, i, center.col, center.row);
-          return;
+          if (auto) await doSkill(u, i, center.col, center.row, true); return;
         }
       }
     }
     // 2) 选最近敌人
     let target = enemies.slice().sort((a, b) => (manhattan(u, a) - manhattan(u, b)) || (a.hp - b.hp))[0];
-    if (manhattan(u, target) > u.range && !u.moved && !u.acted) {
+    const myMark = st.marks.find(x => x.uid === u.uid);
+    const needMove = (myMark || manhattan(u, target) > u.range) && !u.moved && !u.acted;
+    if (needMove) {
       const { dist, prev } = bfs(u);
       let best = null, bestScore = Infinity;
       for (const [k, d] of dist) {
         if (d === 0) continue;
         const { c, r } = parseKey(k);
+        // 被史文恭标记：绝不能停在原格，优先走出毒发格再考虑接近敌人
+        if (myMark && c === myMark.c && r === myMark.r) continue;
         const distT = Math.abs(c - target.col) + Math.abs(r - target.row);
         const score = Math.max(0, distT - u.range) * 10 + distT * 0.5 + d * 0.1;
         if (score < bestScore) { bestScore = score; best = { c, r }; }
@@ -1286,14 +1440,18 @@ const Battle = (() => {
           const from = { c: u.col, r: u.row };
           busy = true;
           await walkAlong(u, path);
-          busy = false;
+          if (stale(sid)) return;
           u.moveFrom = from; u.moved = true;
+          if (!auto) { busy = false; refreshUI(); return; }
           refreshUI();
           await sleep(90);
+          if (stale(sid)) return;
+          if (!auto) { busy = false; refreshUI(); return; }
         }
       }
     }
-    if (st.phase === 'over') return;
+    if (stale(sid) || st.phase === 'over') return;
+    if (!auto) { refreshUI(); return; }
     target = enemies.filter(e => e.alive).sort((a, b) => (manhattan(u, a) - manhattan(u, b)) || (a.hp - b.hp))[0];
     if (!target) return;
     // 3) 技能优先
@@ -1304,27 +1462,28 @@ const Battle = (() => {
       const valid = validSkillTargets(u, def);
       const cand = enemies.filter(en => en.alive && valid.includes(cellKey(en.col, en.row)));
       if (!cand.length) continue;
-      // 选能命中最多敌人的目标，其次是血量最低
-      let bestT = null, bestScore = -1;
+      const shape = skillShapeOf(e);
+      // 选能命中最多敌人的目标，其次是血量最低；0 命中的位置（如 ring8 空放）不参与评分
+      let bestT = null, bestScore = 0;
       for (const en of cand) {
-        const cells = areaCells(e.shape, u, en.col, en.row);
+        const cells = areaCells(shape, u, en.col, en.row);
         const hit = enemies.filter(x => x.alive && cells.includes(cellKey(x.col, x.row))).length;
+        if (!hit) continue;
         const score = hit * 10 + (1 - en.hp / en.maxHp) * 3;
         if (score > bestScore) { bestScore = score; bestT = en; }
       }
       if (bestT) {
-        busy = false;
-        await doSkill(u, i, bestT.col, bestT.row);
+        if (auto) await doSkill(u, i, bestT.col, bestT.row, true);
         return;
       }
     }
     // 4) 普攻
     if (manhattan(u, target) <= u.range) {
-      busy = false;
-      await doAttack(u, target);
+      if (auto) await doAttack(u, target, true);
       return;
     }
     // 够不着：待机
+    if (!auto) return;
     u.acted = true; u.moved = true;
     refreshUI();
   }
@@ -1429,12 +1588,13 @@ const Battle = (() => {
       p.t = (anim.clock - p.startClock) / p.dur;
       if (p.t >= 1) anim.projectiles.splice(i, 1);
     }
-    // 单位闪白 & 抖动衰减
+    // 单位闪白 / 治疗绿闪 & 抖动衰减；受击帧到期后复位为待机帧
     for (const u of st.units) {
       u.flash = Math.max(0, u.flash - dtMs * 0.004 * speed);
+      u.healFlash = Math.max(0, (u.healFlash || 0) - dtMs * 0.0025 * speed);
       u.shakeX = Math.max(0, u.shakeX - dtMs * 0.004 * speed);
       if (!u.alive) continue;
-      if (u.sheet && u.frame === 5 && !u._hitHold) { /* 受击帧短暂保持由 after-hit 计时 */ }
+      if (u.frame === 5 && u._hitUntil && anim.clock > u._hitUntil) { u.frame = 0; u._hitUntil = 0; }
     }
   }
 
@@ -1518,8 +1678,10 @@ const Battle = (() => {
     if (st.phase === 'player' && hover && sel && sel.side === 'ally' && sel.alive && !sel.acted && !sel.moved && st.mode !== 'skill') {
       const rc = st.reachable.find(x => x.c === hover.c && x.r === hover.r);
       if (rc) {
-        const { prev } = bfs(sel);
-        const path = pathFrom(cellKey(sel.col, sel.row), cellKey(hover.c, hover.r), prev);
+        // 悬停路径按「选中单位 + 目标格」缓存，避免每帧重跑 BFS
+        const pk = sel.uid + '>' + hover.c + ',' + hover.r;
+        if (st._pathKey !== pk) { st._pathKey = pk; const { prev } = bfs(sel); st._path = pathFrom(cellKey(sel.col, sel.row), cellKey(hover.c, hover.r), prev); }
+        const path = st._path || [];
         fillCell(c, hover.c, hover.r, 'rgba(255, 232, 160, 0.30)', 'rgba(255, 232, 160, 0.95)', 2.5);
         c.strokeStyle = 'rgba(255, 232, 160, 0.85)'; c.lineWidth = 3; c.setLineDash([8, 6]);
         c.beginPath();
@@ -1549,7 +1711,7 @@ const Battle = (() => {
           fillCell(c, cc, r, isHover ? 'rgba(255, 214, 110, 0.34)' : 'rgba(255, 214, 110, 0.14)', 'rgba(255, 226, 150, 0.8)', 2);
         }
         if (hover && valid.includes(cellKey(hover.c, hover.r))) {
-          const cells = areaCells(sk.def.e.shape, sel, hover.c, hover.r);
+          const cells = areaCells(skillShapeOf(sk.def.e), sel, hover.c, hover.r);
           for (const k of cells) {
             const { c: cc, r } = parseKey(k);
             fillCell(c, cc, r, 'rgba(255, 170, 70, 0.34)', 'rgba(255, 200, 120, 0.95)', 2.5);
@@ -1583,7 +1745,7 @@ const Battle = (() => {
     c.lineWidth = 2.5;
     c.beginPath(); c.ellipse(center.x + u.vx, center.y + 26 * rs, 40 * rs, 10 * rs, 0, 0, Math.PI * 2); c.stroke();
     if (u.isBoss) {
-      c.strokeStyle = 'rgba(255, 200, 90, 0.8)'; c.lineWidth = 3.5;
+      c.strokeStyle = BOSS_AURA[u.heroId] || 'rgba(255, 200, 90, 0.8)'; c.lineWidth = 3.5;
       c.beginPath(); c.ellipse(center.x + u.vx, center.y + 26 * rs, 50 * rs, 13 * rs, 0, 0, Math.PI * 2); c.stroke();
     }
     // 受击红闪 -> 叠加
@@ -1603,15 +1765,15 @@ const Battle = (() => {
       }
     };
     drawImg();
-    if (u.flash > 0.02) {
-      c.globalCompositeOperation = 'source-atop';
-      c.globalAlpha = u.visAlpha * Math.min(0.75, u.flash);
-      c.fillStyle = u.flash < 0 && u.flash > -1 ? '#8dffc0' : '#ffffff';
-      // source-atop 需要像素区域，改为绘制一个模糊圆覆盖角色
-      c.globalCompositeOperation = 'source-over';
+    const healF = u.healFlash || 0;
+    if (u.flash > 0.02 || healF > 0.02) {
+      // 受击白闪 / 治疗绿闪（healFlash 独立字段，避免与受击闪互抢）
+      const isHeal = healF > u.flash;
+      const strength = Math.min(0.75, Math.max(u.flash, healF));
+      const rgb = isHeal ? '141,255,192' : '255,255,255';
       const g = c.createRadialGradient(x, y - 30 * rs, 6, x, y - 30 * rs, 54 * rs);
-      g.addColorStop(0, u.flash < 0 ? 'rgba(141,255,192,0.55)' : 'rgba(255,255,255,0.55)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
+      g.addColorStop(0, `rgba(${rgb},${(0.55 * strength).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
       c.fillStyle = g;
       c.beginPath(); c.arc(x, y - 30 * rs, 56 * rs, 0, Math.PI * 2); c.fill();
       c.globalAlpha = u.visAlpha;
@@ -1622,7 +1784,10 @@ const Battle = (() => {
     // 血条
     const isBoss = !!u.isBoss;
     const bw = (isBoss ? 104 : 76) * rs, bh = (isBoss ? 8 : 6.5) * rs;
-    const bx = center.x + u.vx - bw / 2, by = center.y + u.vy - (isBoss ? 128 : 112) * rs;
+    // 血条锚点按实际绘制高度计算：非 Q 版立绘（敌军/首领/3D 头像）的头顶远高于 Q 版，避免血条挡脸
+    const drawH = u.sheet ? (isBoss ? 240 : 200) : (isBoss ? 235 : u.side === 'ally' ? 200 : 218);
+    const barOff = u.sheet ? (isBoss ? 128 : 112) : (drawH - 26 + 14);
+    const bx = center.x + u.vx - bw / 2, by = center.y + u.vy - barOff * rs;
     c.fillStyle = 'rgba(8, 5, 3, 0.82)';
     roundRect(c, bx - 2, by - 2, bw + 4, bh + 4, 4); c.fill();
     const ratio = Math.max(0, u.hp / u.maxHp);
@@ -1648,14 +1813,18 @@ const Battle = (() => {
       c.fillText(ch, sx + 7 * rs, by + bh / 2 + 0.5);
       sx += 18 * rs;
     }
+    // 复用杂兵立绘的首领：在血条上方绘制专属冠冕徽记
+    const reusedBoss = isBoss && BOSS_IMG[u.heroId] && BOSS_IMG[u.heroId] !== u.heroId;
+    if (reusedBoss) drawCrown(c, center.x + u.vx, by - 22 * rs, rs, BOSS_AURA[u.heroId] || '#ffe08a');
     // 名字（首领常显，其他只在选中/悬停时显示）
     const isSel = st.sel === u.uid;
     if (isBoss || isSel) {
+      const nameY = by - (reusedBoss ? 38 : 6) * rs;
       c.font = `600 ${Math.round(12.5 * rs)}px "PingFang SC", "Hiragino Sans GB", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
       c.lineWidth = 3; c.strokeStyle = 'rgba(10, 6, 3, 0.9)';
-      c.strokeText(u.name, center.x + u.vx, by - 6 * rs);
+      c.strokeText(u.name, center.x + u.vx, nameY);
       c.fillStyle = u.side === 'ally' ? '#bfe8ff' : '#ffc4b8';
-      c.fillText(u.name, center.x + u.vx, by - 6 * rs);
+      c.fillText(u.name, center.x + u.vx, nameY);
     }
     if (isSel && u.alive && st.phase !== 'over') {
       const arrowY = center.y + u.vy - 140 * rs - Math.sin(t / 240) * 5;
@@ -1663,6 +1832,18 @@ const Battle = (() => {
       c.beginPath(); c.moveTo(center.x + u.vx - 10, arrowY - 12); c.lineTo(center.x + u.vx + 10, arrowY - 12); c.lineTo(center.x + u.vx, arrowY + 4); c.closePath(); c.fill();
       c.strokeStyle = 'rgba(90, 40, 10, .7)'; c.lineWidth = 1.5; c.stroke();
     }
+  }
+
+  function drawCrown(c, x, y, s, color) {
+    c.save();
+    c.fillStyle = color; c.strokeStyle = 'rgba(30, 15, 5, 0.9)'; c.lineWidth = 1.6 * s;
+    c.beginPath();
+    c.moveTo(x - 10 * s, y + 5 * s); c.lineTo(x - 12 * s, y - 5 * s); c.lineTo(x - 5 * s, y + 0.5 * s);
+    c.lineTo(x, y - 8 * s); c.lineTo(x + 5 * s, y + 0.5 * s); c.lineTo(x + 12 * s, y - 5 * s);
+    c.lineTo(x + 10 * s, y + 5 * s); c.closePath();
+    c.fill(); c.stroke();
+    c.fillStyle = '#fff1cf'; c.beginPath(); c.arc(x, y - 8 * s, 1.8 * s, 0, Math.PI * 2); c.fill();
+    c.restore();
   }
 
   function roundRect(c, x, y, w, h, r) {
@@ -1770,7 +1951,7 @@ const Battle = (() => {
   }
 
   let lastStripSig = '';
-  function refreshUI(lightOnly = false) {
+  function refreshUI() {
     if (!st) return;
     const _sel = getSel();
     st.reachable = (st.phase === 'player' && _sel && _sel.side === 'ally' && _sel.alive && !_sel.acted && !_sel.moved && st.mode !== 'skill') ? reachableFor(_sel) : [];
@@ -1783,9 +1964,12 @@ const Battle = (() => {
     // 底部
     if (ph === 'deploy') {
       el.strip.style.display = 'none';
-      el.cmdbar.style.display = 'none';
       el.tray.style.display = 'flex';
       renderDeployTray();
+      // 布阵期点选敌军时显示其情报面板（含首领机制）
+      const dsel = getSel();
+      if (dsel && dsel.side === 'enemy') { el.cmdbar.style.display = 'flex'; renderCmdbar(); }
+      else el.cmdbar.style.display = 'none';
       updateHint();
       return;
     }
@@ -1805,7 +1989,7 @@ const Battle = (() => {
       ${allies.map(u => {
         const inZone = u.col <= 2;
         return `<button class="deploy-chip ${sel && sel.uid === u.uid ? 'selected' : ''} ${inZone ? 'placed' : ''}" data-uid="${u.uid}">
-          <span class="dc-ava ${QUALITY[u.quality].cls}"><img src="${unitAva(u)}" alt=""></span>
+          <span class="dc-ava ${QUALITY[u.quality].cls}"><img src="${unitAva(u)}" alt="" onerror="this.onerror=null;this.src='assets/heroes/${u.heroId}.webp'"></span>
           <span>${u.name}<span class="dc-state"> ${ROLE_SHORT(u.role)} · ${u.hp}</span></span>
         </button>`;
       }).join('')}
@@ -1822,16 +2006,17 @@ const Battle = (() => {
 
   function renderStrip() {
     const units = st.units.filter(u => u.side === 'ally').concat(st.units.filter(u => u.side === 'enemy' && u.alive));
-    const sig = units.map(u => `${u.uid}:${u.hp}:${u.shield}:${u.alive}:${u.acted}:${st.sel === u.uid}:${statusText(u)}`).join('|');
+    const sig = units.map(u => `${u.uid}:${u.heroId}:${u.level || ''}:${u.hp}:${u.maxHp}:${u.shield}:${u.alive}:${u.acted}:${st.sel === u.uid}:${statusText(u)}`).join('|');
     if (sig === lastStripSig) return;
     lastStripSig = sig;
     el.strip.innerHTML = units.map(u => {
+      const fb = u.side === 'ally' ? ` onerror="this.onerror=null;this.src='assets/heroes/${u.heroId}.webp'"` : ` onerror="this.onerror=null;this.style.visibility='hidden'"`;
       const ratio = Math.max(0, u.hp / u.maxHp) * 100;
       const sts = statusText(u);
       return `<button class="ucard ${u.side === 'enemy' ? 'enemy' : ''} ${st.sel === u.uid ? 'selected' : ''} ${u.alive && u.acted && u.side === 'ally' ? 'acted' : ''} ${!u.alive ? 'dead' : ''}" data-uid="${u.uid}">
         <span class="uc-shield">${u.shield > 0 ? '盾' + u.shield : ''}</span>
         <span class="uc-top">
-          <span class="uc-ava ${QUALITY[u.quality].cls}"><img src="${unitAva(u)}" alt=""></span>
+          <span class="uc-ava ${QUALITY[u.quality].cls}"><img src="${unitAva(u)}" alt=""${fb}></span>
           <span style="min-width:0"><span class="uc-name">${u.name}</span><br><span class="uc-role">${ROLE_SHORT(u.role)}${u.isBoss ? ' · 首领' : ''}${u.side === 'ally' ? ' · Lv.' + u.level : ''}</span></span>
         </span>
         <span class="uc-hp"><i style="width:${ratio}%"></i></span>
@@ -1862,17 +2047,20 @@ const Battle = (() => {
       const role = ROLES[sel.role];
       const counterTxt = isAlly ? `${role.icon} ${sel.role} · 克${role.counters}` : `${role.icon} ${sel.role} · 被${role.weakTo}克`;
       let desc;
-      if (!isAlly) desc = (sel.isBoss ? `【${sel.boss.mechanicName}】${sel.boss.mechanicDesc}` : (sel.guard ? '存活时为祝朝奉挡下 45% 伤害' : '普通敌军'));
+      const enemyBase = `生命 ${sel.hp}/${sel.maxHp} · 攻击 ${sel.atk} · 移动 ${sel.move} · 射程 ${sel.range}`;
+      if (!isAlly) desc = (sel.isBoss ? `【${sel.boss.mechanicName}】${sel.boss.mechanicDesc}` : (sel.guard ? '存活时为祝朝奉挡下 45% 伤害 · ' + enemyBase : '普通敌军 · ' + enemyBase));
       else if (sel.statuses.stun) desc = '眩晕中：本回合无法行动';
-      else if (sel.acted) desc = '本回合已行动';
+      else if (sel.acted) desc = `本回合已行动 · 被动 ${sel.passive.name}：${sel.passive.desc}`;
       else if (st.mode === 'skill') desc = `「${sel.skills[st.skillIdx].def.name}」：${sel.skills[st.skillIdx].def.description}`;
-      else if (sel.moved) desc = `生命 ${sel.hp}/${sel.maxHp} · 攻击 ${sel.atk} · 已移动，可攻击或施放技能`;
-      else desc = `生命 ${sel.hp}/${sel.maxHp} · 攻击 ${sel.atk} · 移动 ${sel.move} · 射程 ${sel.range}`;
+      else if (sel.moved) desc = `生命 ${sel.hp}/${sel.maxHp} · 攻击 ${sel.atk} · 已移动，可攻击或施放技能 · 被动 ${sel.passive.name}：${sel.passive.desc}`;
+      else desc = `生命 ${sel.hp}/${sel.maxHp} · 攻击 ${sel.atk} · 移动 ${sel.move} · 射程 ${sel.range} · 被动 ${sel.passive.name}：${sel.passive.desc}`;
+      const stTxt = statusText(sel);
+      const tail = stTxt ? ' · ' + stTxt : (sel.shield > 0 ? ' · 护盾 ' + sel.shield : '');
       infoHTML = `<div class="cmd-info">
-        <div class="ci-ava ${q.cls}"><img src="${unitAva(sel)}" alt=""></div>
+        <div class="ci-ava ${q.cls}"><img src="${unitAva(sel)}" alt="" onerror="this.onerror=null;this.style.visibility='hidden'"></div>
         <div class="ci-text">
-          <div class="ci-name">${sel.epithet && isAlly ? sel.epithet + ' · ' : ''}${sel.name}<small>${counterTxt} · ${statusText(sel) || (sel.shield > 0 ? '护盾 ' + sel.shield : '')}</small></div>
-          <div class="ci-desc">${desc}</div>
+          <div class="ci-name">${sel.epithet && isAlly ? sel.epithet + ' · ' : ''}${sel.name}<small>${counterTxt}${tail}</small></div>
+          <div class="ci-desc" title="${escHTML(desc)}">${escHTML(desc)}</div>
         </div>
       </div>`;
       if (isAlly && !sel.acted) {
@@ -1910,7 +2098,13 @@ const Battle = (() => {
     const sk = sel.skills[idx];
     if (!sk || !sk.unlocked || sk.used) return;
     if (st.mode === 'skill' && st.skillIdx === idx) { st.mode = 'idle'; Sound.play('cancel'); }
-    else { st.mode = 'skill'; st.skillIdx = idx; Sound.play('click'); }
+    else {
+      if (!validSkillTargets(sel, sk.def).length) {
+        toast(skillShapeOf(sk.def.e) === 'ring8' ? `「${sk.def.name}」周围八格没有敌人，先走位靠近再施放` : '射程内没有可作用的目标');
+        Sound.play('error'); return;
+      }
+      st.mode = 'skill'; st.skillIdx = idx; Sound.play('click');
+    }
     refreshUI();
   }
 
@@ -1918,7 +2112,7 @@ const Battle = (() => {
     let text = '';
     const sel = getSel();
     if (st.phase === 'deploy') {
-      text = '点好汉再点左侧蓝格放置；点已站人的格子可互换位置';
+      text = (sel && sel.side === 'enemy') ? '敌军情报：点左侧蓝格可继续布阵，点好汉可查看我军' : '点好汉再点左侧蓝格放置；点已站人格子可互换；点敌军查看情报';
     } else if (st.phase === 'enemy') {
       text = '敌方行动中……';
     } else if (st.phase === 'over') {
@@ -1932,7 +2126,7 @@ const Battle = (() => {
     } else if (sel.acted) {
       text = '已行动，换下一位好汉；或点「结束回合」';
     } else if (!sel.moved) {
-      text = '蓝格可移动（再点一次确认）；红格敌人可普攻';
+      text = '点蓝格即移动（走错可点原位撤回）；红格敌人可普攻';
     } else {
       text = '点红格敌人普攻，或使用名将技；也可「撤回走位」';
     }
@@ -1951,8 +2145,10 @@ const Battle = (() => {
     finish(false, '已撤退');
   }
   function dismiss() {
+    sessionId++;
     st = null;
     stopLoop();
+    anim.tweens = [];
   }
   function getState() { return st; }
 

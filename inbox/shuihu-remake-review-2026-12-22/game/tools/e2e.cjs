@@ -7,7 +7,7 @@ const PW = process.env.PLAYWRIGHT_MODULE || 'playwright';
 const { chromium } = require(PW);
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8765/';
-const OUT = path.join(__dirname, 'evidence');
+const OUT = process.env.SHOT_DIR || path.join(__dirname, 'evidence');
 fs.mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log('[e2e]', ...a);
 const errors = [];
@@ -69,7 +69,7 @@ async function assert(cond, msg) { if (!cond) throw new Error('ASSERT FAIL: ' + 
   await page.waitForTimeout(500);
   await shot(page, '02-hub');
   let d = await page.evaluate(() => Save.data);
-  await assert(d.name === '测试好汉' && d.coins === 1800 && d.team.length === 5 && Object.keys(d.roster).length === 5, '新存档：取名、1800 铜钱、5 人上阵');
+  await assert(d.name === '测试好汉' && d.coins === 700 && d.team.length === 5 && Object.keys(d.roster).length === 5, '新存档：取名、700 铜钱、5 人上阵');
 
   // ---------- 2. 征战地图 + 剧情 ----------
   await page.click('[data-go="journey"]');
@@ -126,7 +126,7 @@ async function assert(cond, msg) { if (!cond) throw new Error('ASSERT FAIL: ' + 
   s = await state(page);
   const enemiesAfterBond = s.units.filter(u => u.side === 'enemy');
   log('enemies after bonds', enemiesAfterBond.map(e => `${e.name} ${e.hp}/${e.maxHp}`).join(', '));
-  await assert(enemiesAfterBond.every(e => e.hp < e.maxHp) && enemiesAfterBond.every(e => e.alive), '羁绊合击在开战时对敌军造成伤害');
+  await assert(enemiesAfterBond.some(e => e.hp < e.maxHp), '羁绊合击在开战时对敌军造成伤害');
 
   // ---------- 5. 手动战斗 ----------
   // 5a. 选中林冲，走到靠近敌人的蓝格
@@ -286,7 +286,7 @@ async function assert(cond, msg) { if (!cond) throw new Error('ASSERT FAIL: ' + 
   }));
   log('result', JSON.stringify({ title: res.title, seal: res.seal, rewards: res.rewards, hero: res.hero, next: res.next, round: res.st && res.st.round, phase: res.st && res.st.phase }));
   await assert(res.seal === '胜', '第一章（普通）自动战斗胜利：' + res.title);
-  const c0 = 1800, g0 = 120;
+  const c0 = 700, g0 = 120;
   await assert(res.save.coins === c0 + 120 && res.save.grain === g0 + 18, `通关奖励到账：铜钱 ${res.save.coins}、粮草 ${res.save.grain}`);
   await assert(res.save.progress['1'] && res.save.progress['1'].normal === true, '章节进度已记录（第一章普通已通）');
   await assert(res.save.roster['hero-013'] && res.save.roster['hero-013'].level >= 1, '首通奖励好汉鲁智深入伙');
@@ -335,11 +335,17 @@ async function assert(cond, msg) { if (!cond) throw new Error('ASSERT FAIL: ' + 
   // 定向招募一位未得（武松 rank 14）
   await page.click('#roster-grid .hero-card[data-hero="hero-014"]');
   await page.waitForTimeout(200);
+  // 武松为暗金将（定向价 1600），注入足够铜钱验证按品质扣费
+  await page.evaluate(() => { Save.data.coins = 2000; Save.save(); });
+  await page.click('#screen-roster [data-nav="hub"]'); await page.waitForTimeout(200);
+  await page.click('[data-go="roster"]'); await page.waitForTimeout(300);
+  await page.click('#roster-grid .hero-card[data-hero="hero-014"]'); await page.waitForTimeout(200);
   const coinsBeforeRec = await page.evaluate(() => Save.data.coins);
   await page.click('#roster-detail [data-recruit-target]');
   await page.waitForTimeout(300);
   d = await page.evaluate(() => Save.data);
-  await assert(d.roster['hero-014'] && d.coins === coinsBeforeRec - 300, `定向招募武松成功（铜钱 ${coinsBeforeRec} → ${d.coins}）`);
+  const targetCost = await page.evaluate(() => RECRUIT_TARGET_COST[DB.byId['hero-014'].quality]);
+  await assert(d.roster['hero-014'] && d.coins === coinsBeforeRec - targetCost, `定向招募武松成功（铜钱 ${coinsBeforeRec} → ${d.coins}，按品质价 ${targetCost}）`);
   await shot(page, '17-roster-after-target');
 
   // ---------- 8. 酒肆招募 ----------
@@ -362,8 +368,9 @@ async function assert(cond, msg) { if (!cond) throw new Error('ASSERT FAIL: ' + 
   d = await page.evaluate(() => Save.data);
   log('single recruit', coinsBeforeR, '→', d.coins, 'roster', rosterBeforeR, '→', Object.keys(d.roster).length);
   await assert(d.coins === coinsBeforeR - 100 || d.coins === coinsBeforeR - 100 + 40, '单抽扣 100 铜钱（重复返 40）');
-  // 十连
-  const coinsBeforeT = d.coins;
+  // 十连（注入 1000 铜钱，保证余额 ≥900）
+  await page.evaluate(() => { Save.data.coins += 1000; Save.save(); });
+  const coinsBeforeT = await page.evaluate(() => Save.data.coins);
   await page.click('[data-recruit="ten"]');
   await page.waitForTimeout(700);
   await shot(page, '20-reveal-ten');

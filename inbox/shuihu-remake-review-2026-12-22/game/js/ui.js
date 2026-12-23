@@ -10,7 +10,7 @@ const UI = (() => {
     'boss-fang-la': 'assets/portraits/enemy-strategist.webp',
   };
   const MUSIC = { title: 'hub', hub: 'hub', journey: 'hub', roster: 'hub', recruit: 'recruit', battle: 'battle' };
-  const state = { screen: 'title', journeySel: null, journeyElite: false, journeyClosed: false, roster: { filter: 'owned', role: 'all', sel: null }, storyTimer: null };
+  const state = { screen: 'title', journeySel: null, journeyElite: false, journeyClosed: false, roster: { filter: 'owned', role: 'all', sel: null } };
 
   function toast(msg) {
     const box = $('#toasts');
@@ -20,22 +20,45 @@ const UI = (() => {
     setTimeout(() => el.remove(), 2500);
   }
   function heroArt(h) { return h.q ? `assets/q/${h.q}.webp` : `assets/heroes/${h.id}.webp`; }
-  function heroThumb(h) { return `assets/heroes/${h.id}.webp`; }
   function heroDetailArt(h) { return heroArt(h); }
+  // 非 Q 版好汉 img 的兜底：资源缺失时留白而不是破图
+  const plainImgErr = ` onerror="this.onerror=null;this.style.visibility='hidden'"`;
+
+  /* ---------------- 遮罩统一管理 ----------------
+     每个弹窗通过 openOverlay(html, ctx) 打开：
+     ctx.dismissible=false 时 Escape 不关闭（战斗结算）；
+     ctx.cleanup 在任意关闭路径上统一执行（如注销剧情键盘监听）；
+     ctx.onDismiss 仅在 Escape / 遮罩点击等「取消」路径执行。 */
+  let overlayCtx = null;
+  function openOverlay(html, ctx = {}) {
+    const ov = $('#overlay');
+    overlayCtx = ctx;
+    ov.className = 'show';
+    ov.innerHTML = html;
+  }
+  function closeOverlay(dismissed = false) {
+    const ov = $('#overlay');
+    const ctx = overlayCtx; overlayCtx = null;
+    if (ov) { ov.className = ''; ov.innerHTML = ''; }
+    if (ctx) {
+      if (ctx.cleanup) { try { ctx.cleanup(); } catch (e) { /* 忽略清理异常 */ } }
+      if (dismissed && ctx.onDismiss) { try { ctx.onDismiss(); } catch (e) { /* 忽略回调异常 */ } }
+    }
+  }
 
   /* ---------------- 顶栏 ---------------- */
   function topbarHTML(opts = {}) {
     const d = Save.data;
     return `<div class="topbar">
-      ${opts.back ? `<button class="icon-btn" data-nav="${opts.back}" title="返回">←</button>` : ''}
-      ${opts.showUser !== false ? `<div class="user-chip"><span class="avatar">${(d.name || '义').slice(0, 1)}</span>${d.name}</div>` : ''}
-      <span class="chip"><span class="ic">🪙</span><span class="lbl">铜钱</span><b id="top-coins">${fmtNum(d.coins)}</b></span>
-      <span class="chip"><span class="ic">🌾</span><span class="lbl">粮草</span><b id="top-grain">${fmtNum(d.grain)}</b></span>
-      <span class="chip"><span class="ic">🎫</span><span class="lbl">军令</span><b id="top-tokens">${d.tokens}</b><span class="lbl">/100</span></span>
+      ${opts.back ? `<button class="icon-btn" data-nav="${opts.back}" title="返回" aria-label="返回">←</button>` : ''}
+      ${opts.showUser !== false ? `<div class="user-chip"><span class="avatar">${escHTML((d.name || '义').slice(0, 1))}</span>${escHTML(d.name)}</div>` : ''}
+      <span class="chip"><span class="ic" aria-hidden="true">🪙</span><span class="lbl">铜钱</span><b data-res-chip="coins">${fmtNum(d.coins)}</b></span>
+      <span class="chip"><span class="ic" aria-hidden="true">🌾</span><span class="lbl">粮草</span><b data-res-chip="grain">${fmtNum(d.grain)}</b></span>
+      <span class="chip"><span class="ic" aria-hidden="true">🎫</span><span class="lbl">军令</span><b data-res-chip="tokens">${d.tokens}</b><span class="lbl">/${TOKEN_MAX}</span></span>
       <span class="spacer"></span>
-      <button class="icon-btn ${d.music ? '' : 'off'}" data-audio="music" title="背景音乐">♪</button>
-      <button class="icon-btn ${d.sfx ? '' : 'off'}" data-audio="sfx" title="音效">${d.sfx ? '🔊' : '🔇'}</button>
-      <button class="icon-btn" data-help title="玩法说明">?</button>
+      <button class="icon-btn ${d.music ? '' : 'off'}" data-audio="music" title="背景音乐" aria-label="背景音乐">♪</button>
+      <button class="icon-btn ${d.sfx ? '' : 'off'}" data-audio="sfx" title="音效" aria-label="音效">${d.sfx ? '🔊' : '🔇'}</button>
+      <button class="icon-btn" data-help title="玩法说明" aria-label="玩法说明">?</button>
     </div>`;
   }
   function bindTopbar(root) {
@@ -50,15 +73,16 @@ const UI = (() => {
   }
   function refreshResourceChips() {
     const d = Save.data;
-    const a = $('#top-coins'), b = $('#top-grain'), c = $('#top-tokens');
-    if (a) a.textContent = fmtNum(d.coins);
-    if (b) b.textContent = fmtNum(d.grain);
-    if (c) c.textContent = d.tokens;
+    if (!d) return;
+    $$('[data-res-chip="coins"]').forEach(n => { n.textContent = fmtNum(d.coins); });
+    $$('[data-res-chip="grain"]').forEach(n => { n.textContent = fmtNum(d.grain); });
+    $$('[data-res-chip="tokens"]').forEach(n => { n.textContent = d.tokens; });
   }
 
   /* ---------------- 屏幕切换 ---------------- */
   function go(name, params = {}) {
     closeOverlay();
+    if (Save.data) Save.dailyReset();
     state.screen = name;
     if (name === 'battle') { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-battle')); return; }
     Battle.close(); Battle.dismiss();
@@ -85,7 +109,7 @@ const UI = (() => {
           <h2>替天行道</h2>
           <p class="sub">Q 版水浒战棋重制版。聚义梁山，招募一百单八将，布阵征战六段山河。</p>
           ${hasSave ? `
-            <button class="btn" id="btn-continue">继续征途 · ${d.name}</button>
+            <button class="btn" id="btn-continue">继续征途 · ${escHTML(d.name)}</button>
             <button class="btn dark" id="btn-restart" style="margin-top:10px">重新开始</button>
           ` : `
             <label for="name-input">好汉名号（最多 8 字）</label>
@@ -142,8 +166,8 @@ const UI = (() => {
       <div class="hub-bottom">
         <div class="hub-team">
           <span class="tm-lbl">上阵五虎</span>
-          ${team.map(t => `<span class="tm-ava ${QUALITY[t.hero.quality].cls}" title="${t.hero.epithet} · ${t.hero.name} Lv.${t.level}" data-roster="${t.hero.id}">
-            <img src="${heroArt(t.hero)}" alt="${t.hero.name}"><span class="lv">${t.level}</span></span>`).join('')}
+          ${team.map(t => `<span class="tm-ava ${QUALITY[t.hero.quality].cls}" title="${escHTML(t.hero.epithet)} · ${escHTML(t.hero.name)} Lv.${t.level}" data-roster="${t.hero.id}">
+            <img src="${heroArt(t.hero)}" alt="${escHTML(t.hero.name)}"${heroImgAttr(t.hero)}><span class="lv">${t.level}</span></span>`).join('')}
           <span class="power">战力 <b>${fmtNum(DB.teamPower(d.team))}</b></span>
         </div>
       </div>`;
@@ -168,9 +192,9 @@ const UI = (() => {
       ${topbarHTML({ back: 'hub' })}
       <div class="page-head">
         <div class="page-title">征战 · 六段山河</div>
-        <div class="page-sub">普通耗军令 2 · 精英耗军令 5 · 每日本机恢复军令至 100</div>
+        <div class="page-sub">普通耗军令 2 · 精英耗军令 5 · 每日恢复至 ${TOKEN_MAX} · ${REFILL_GRAIN} 粮草可补 ${REFILL_TOKENS} 军令</div>
         <span class="spacer" style="flex:1"></span>
-        <button class="btn dark small" id="btn-refill">补满军令 · 20 粮草</button>
+        <button class="btn dark small" id="btn-refill">补给军令 +${REFILL_TOKENS} · ${REFILL_GRAIN} 粮草</button>
       </div>
       <div class="journey-stage">
         <svg class="journey-svg" viewBox="0 0 1000 562" preserveAspectRatio="none" aria-hidden="true">
@@ -198,10 +222,11 @@ const UI = (() => {
       renderJourney();
     }));
     $('#btn-refill', root).addEventListener('click', () => {
-      if (d.tokens >= 100) { toast('军令已满'); return; }
-      if (!Save.spend('grain', 20)) { toast('粮草不足（需要 20）'); Sound.play('error'); return; }
-      d.tokens = 100; Save.save(); Sound.play('buy');
-      toast('军令已补满'); renderJourney();
+      if (d.tokens >= TOKEN_MAX) { toast('军令已满'); return; }
+      if (!Save.spend('grain', REFILL_GRAIN)) { toast(`粮草不足（需要 ${REFILL_GRAIN}）`); Sound.play('error'); return; }
+      const add = Math.min(REFILL_TOKENS, TOKEN_MAX - d.tokens);
+      d.tokens += add; Save.save(); Sound.play('buy');
+      toast(`军令 +${add}（当前 ${d.tokens}/${TOKEN_MAX}）`); renderJourney();
     });
     root.classList.toggle('card-open', !!sel);
     if (sel) renderJourneyCard(sel); else $('#jcard-box').innerHTML = '';
@@ -215,12 +240,15 @@ const UI = (() => {
     const p = d.progress[c.id];
     const elite = state.journeyElite && p.normal;
     const boss = c.bossId ? DB.bosses[c.bossId] : null;
-    const rw = { gold: Math.round(c.reward.gold * (elite ? 1.65 : 1)), grain: Math.round(c.reward.grain * (elite ? 1.65 : 1)) };
+    const mult = elite ? ELITE_REWARD_MULT : 1;
+    const rw = { gold: Math.round(c.reward.gold * mult), grain: Math.round(c.reward.grain * mult) };
+    const eliteFirst = elite && !p.elite;
+    const eliteBonus = Math.round(c.reward.gold * ELITE_FIRST_BONUS_GOLD);
     const rh = DB.byRank[c.rewardHeroRank];
     const firstClear = !p.normal && !p.elite;
     const cost = elite ? 5 : 2;
     box.innerHTML = `<div class="jcard">
-      <button class="jc-close" data-close-jcard>✕</button>
+      <button class="jc-close" data-close-jcard aria-label="关闭">✕</button>
       <div class="jc-kicker">第${'一二三四五六'[c.id - 1]}章 · ${c.terrain || ''}</div>
       <h3>${c.name}</h3>
       <div class="jc-sub">${c.title}${c.place ? ' · ' + c.place : ''}</div>
@@ -232,14 +260,15 @@ const UI = (() => {
           ${boss ? `<b>首领机制 · ${boss.mechanicName}：</b>${boss.mechanicDesc}` : ''}
         </div>
         <div class="diff-toggle">
-          <button class="${elite ? '' : 'on'}" data-diff="normal">普通<small>敌军 ×1.0 · 奖励 ×1.0</small></button>
-          <button class="${elite ? 'on' : ''}" data-diff="elite" ${p.normal ? '' : 'disabled title="先通关普通难度" '}>精英<small>敌军 ×1.38 · 奖励 ×1.65</small></button>
+          <button class="${elite ? '' : 'on'}" data-diff="normal" ${elite ? '' : 'aria-pressed="true"'}>普通<small>敌军 ×1.0 · 奖励 ×1.0</small></button>
+          <button class="${elite ? 'on' : ''}" data-diff="elite" ${p.normal ? '' : 'disabled title="先通关普通难度" '}>精英<small>敌军 ×${ELITE_ENEMY_MULT.toFixed(2)} · 奖励 ×${ELITE_REWARD_MULT}</small></button>
         </div>
         <div class="jc-rewards">
           <span class="chip">🪙 铜钱 <b>+${rw.gold}</b></span>
           <span class="chip">🌾 粮草 <b>+${rw.grain}</b></span>
+          ${eliteFirst ? `<span class="chip">🎁 精英首通 <b>+${eliteBonus} 铜钱</b></span>` : ''}
           <span class="chip">🎫 军令 <b>-${cost}</b></span>
-          ${firstClear && rh ? `<span class="chip quality-${rh.quality}"><span class="q-dot"></span>新好汉 <b>${rh.epithet} · ${rh.name}</b></span>` : ''}
+          ${firstClear && rh ? `<span class="chip quality-${rh.quality}"><span class="q-dot"></span>首通好汉 <b>${rh.epithet} · ${rh.name}</b></span>` : ''}
         </div>
         <div class="jc-actions">
           <button class="btn" data-go-story>观看剧情 · 出征</button>
@@ -261,7 +290,7 @@ const UI = (() => {
     const d = Save.data;
     if (!Save.chapterUnlocked(chapterId)) { toast('尚未解锁'); return; }
     const cost = elite ? 5 : 2;
-    if (d.tokens < cost) { toast(`军令不足（需要 ${cost}），可在征战页用粮草补满`); Sound.play('error'); return; }
+    if (d.tokens < cost) { toast(`军令不足（需要 ${cost}），可在征战页用粮草补给`); Sound.play('error'); return; }
     const chapter = DB.chapterById[chapterId];
     const begin = () => {
       if (!Save.spend('tokens', cost)) { toast('军令不足'); return; }
@@ -295,24 +324,27 @@ const UI = (() => {
     }
     if (result.win) {
       const wasCleared = d.progress[c.id].normal || d.progress[c.id].elite;
-      const gold = Math.round(c.reward.gold * (result.elite ? 1.65 : 1));
-      const grain = Math.round(c.reward.grain * (result.elite ? 1.65 : 1));
-      d.coins += gold; d.grain += grain;
+      const eliteFirst = result.elite && !d.progress[c.id].elite;
+      const mult = result.elite ? ELITE_REWARD_MULT : 1;
+      const gold = Math.round(c.reward.gold * mult);
+      const grain = Math.round(c.reward.grain * mult);
+      const eliteBonus = eliteFirst ? Math.round(c.reward.gold * ELITE_FIRST_BONUS_GOLD) : 0;
+      d.coins += gold + eliteBonus; d.grain += grain;
       if (result.elite) { d.progress[c.id].elite = true; d.progress[c.id].normal = true; }
       else d.progress[c.id].normal = true;
-      let newHero = null;
+      let newHero = null, dupBonus = 0;
       if (!wasCleared) {
         const rh = DB.byRank[c.rewardHeroRank];
         if (rh && Save.grantHero(rh.id)) newHero = rh;
-        else { d.coins += 60; }
+        else if (rh) { dupBonus = DUP_HERO_REFUND; d.coins += dupBonus; }
       }
+      const fullTeam = d.team.length >= TEAM_MAX;
       Save.save();
       Sound.play('coin');
-      setTimeout(() => Sound.play('victory'), 260);
       const nextId = c.id < DB.chapters.length ? c.id + 1 : null;
       const nextCh = nextId ? DB.chapterById[nextId] : null;
       showResult({
-        win: true, chapter: c, elite: result.elite, gold, grain, newHero, rounds: result.rounds,
+        win: true, chapter: c, elite: result.elite, gold, grain, eliteBonus, newHero, dupBonus, fullTeam, rounds: result.rounds,
         nextCh,
         onRetry: () => { Battle.close(); Battle.dismiss(); startChapterFlow(c.id, result.elite, false); },
         onNext: nextId ? () => { Battle.close(); Battle.dismiss(); state.journeySel = nextId; state.journeyElite = false; go('journey', { select: nextId, elite: false }); } : null,
@@ -330,24 +362,27 @@ const UI = (() => {
 
   function showResult(o) {
     const overlay = $('#overlay');
-    overlay.className = 'show';
-    overlay.innerHTML = `<div class="ov-backdrop"></div>
+    // 结算弹窗不可用 Escape 关闭，避免停留在 phase==='over' 的战斗页软锁；只能通过按钮离开
+    openOverlay(`<div class="ov-backdrop"></div>
       <div class="modal result-card">
         <div class="result-seal ${o.win ? '' : 'lose'}">${o.win ? '胜' : '败'}</div>
         <h2>${o.win ? (o.elite ? '精英告捷' : '大获全胜') : '暂落下风'}</h2>
         <div class="rs-sub">${o.win
           ? `第${'一二三四五六'[o.chapter.id - 1]}章 · ${o.chapter.name}${o.elite ? '（精英）' : ''} · 历时 ${o.rounds} 回合`
-          : `${o.chapter.name} · 敌军势大。升级好汉、调整布阵或试试精英以下难度后再来。`}</div>
+          : `${o.chapter.name} · 敌军势大。升级好汉、调整布阵或试试更高等级后再来。`}</div>
         ${o.win ? `
           <div class="result-rewards">
             <span class="chip">🪙 铜钱 <b>+${o.gold}</b></span>
+            ${o.eliteBonus ? `<span class="chip">🎁 精英首通 <b>+${o.eliteBonus} 铜钱</b></span>` : ''}
             <span class="chip">🌾 粮草 <b>+${o.grain}</b></span>
+            ${o.dupBonus ? `<span class="chip">🪙 重复好汉折算 <b>+${o.dupBonus}</b></span>` : ''}
           </div>
           ${o.newHero ? `<div class="result-hero quality-${o.newHero.quality}">
-            <div class="rh-art"><img src="${heroDetailArt(o.newHero)}" alt="${o.newHero.name}"></div>
-            <div class="rh-txt"><b>${o.newHero.epithet} · ${o.newHero.name}</b>新好汉入伙！${ROLES[o.newHero.role].icon}${o.newHero.role} · ${QUALITY[o.newHero.quality].name}将 —— 已加入上阵队列（若已满 5 人请到名册调整）</div>
+            <div class="rh-art"><img src="${heroDetailArt(o.newHero)}" alt="${escHTML(o.newHero.name)}"${heroImgAttr(o.newHero)}></div>
+            <div class="rh-txt"><b>${escHTML(o.newHero.epithet)} · ${escHTML(o.newHero.name)}</b>新好汉入伙！${ROLES[o.newHero.role].icon} ${o.newHero.role} · ${QUALITY[o.newHero.quality].name}将 —— ${o.fullTeam ? '已收入名册（上阵已满 5 人，请到名册调整编队）' : '已加入上阵队列'}</div>
           </div>` : ''}
-          ${o.newHero ? '' : `<div class="rs-stats">首次通关奖励已领过，本次获得常规奖励</div>`}
+          ${o.dupBonus ? `<div class="rs-stats">首通奖励好汉已提前拥有，已折算为 +${o.dupBonus} 铜钱发放</div>` : ''}
+          ${(o.newHero || o.dupBonus) ? '' : `<div class="rs-stats">本次获得常规奖励</div>`}
           <div class="m-actions">
             <button class="btn dark small" data-res="retry">再战</button>
             <button class="btn dark small" data-res="back">返回地图</button>
@@ -359,9 +394,9 @@ const UI = (() => {
             <button class="btn dark small" data-res="back">调整阵容</button>
             <button class="btn gold" data-res="retry">再战一次</button>
           </div>`}
-      </div>`;
+      </div>`, { dismissible: false });
     $$('[data-res]', overlay).forEach(b => b.addEventListener('click', () => {
-      Sound.play('click'); closeOverlay();
+      Sound.play('click'); closeOverlay(false);
       const a = b.dataset.res;
       if (a === 'retry') o.onRetry();
       else if (a === 'next') o.onNext();
@@ -375,7 +410,7 @@ const UI = (() => {
     if (id === '旁白') return { name: '旁白', narr: true, art: null };
     if (DB.byId[id]) {
       const h = DB.byId[id];
-      return { name: `${h.epithet} · ${h.name}`, narr: false, art: heroDetailArt(h) };
+      return { name: `${h.epithet} · ${h.name}`, narr: false, art: heroDetailArt(h), hero: h };
     }
     if (DB.bosses[id]) {
       const b = DB.bosses[id];
@@ -387,8 +422,13 @@ const UI = (() => {
     const overlay = $('#overlay');
     const beats = chapter.beats;
     let idx = 0;
-    overlay.className = 'show';
-    overlay.innerHTML = `
+    let closed = false;
+    function onKey(e) {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
+      // Escape 由全局弹窗管理处理：等同取消出征（返回征战地图，不扣军令）
+    }
+    function cleanup() { window.removeEventListener('keydown', onKey); }
+    openOverlay(`
       <div class="ov-backdrop"></div>
       <div class="story-wrap">
         <div class="story-top">
@@ -399,19 +439,21 @@ const UI = (() => {
           <span style="flex:1"></span>
           <button class="btn dark small" id="story-skip">跳过剧情 ▶▶</button>
         </div>
-        <div class="story-btns"><span class="page-sub" id="story-progress"></span></div>
         <div class="story-box" id="story-box">
           <div class="story-ava" id="story-ava"></div>
           <div class="story-text">
             <span class="story-speaker" id="story-speaker"></span>
             <div class="story-line" id="story-line"></div>
             <div class="story-foot">
-              <span class="dots" id="story-dots"></span>
-              <span class="next-hint">点击 / 空格 继续 ▸</span>
+              <span class="story-foot-l">
+                <span class="dots" id="story-dots"></span>
+                <span class="story-prog" id="story-progress"></span>
+              </span>
+              <span class="next-hint">点击 / 空格 继续 · Esc 取消 ▸</span>
             </div>
           </div>
         </div>
-      </div>`;
+      </div>`, { dismissible: true, cleanup });
     const lineEl = $('#story-line'), spEl = $('#story-speaker'), avaEl = $('#story-ava'), dotsEl = $('#story-dots'), progEl = $('#story-progress');
     function render() {
       const [sid, text] = beats[idx];
@@ -419,24 +461,25 @@ const UI = (() => {
       spEl.textContent = info.name;
       spEl.style.display = info.narr ? 'none' : '';
       lineEl.textContent = text;
-      if (info.narr) { avaEl.className = 'story-ava narr show'; avaEl.innerHTML = '书'; }
-      else { avaEl.className = 'story-ava show'; avaEl.innerHTML = `<img src="${info.art}" alt="${info.name}">`; }
+      if (info.narr) { avaEl.className = 'story-ava narr show'; avaEl.textContent = '书'; }
+      else { avaEl.className = 'story-ava show'; avaEl.innerHTML = ''; const im = document.createElement('img'); im.src = info.art; im.alt = info.name; if (info.hero) im.setAttribute('onerror', "this.onerror=null;this.src='assets/heroes/" + info.hero.id + ".webp'"); im.addEventListener('error', () => { im.style.visibility = 'hidden'; }); avaEl.appendChild(im); }
       dotsEl.innerHTML = beats.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('');
       progEl.textContent = `${idx + 1} / ${beats.length}`;
       Sound.play('page');
     }
     function next() {
+      if (closed) return;
       idx++;
       if (idx >= beats.length) { finish(); return; }
       render();
     }
     function finish() {
+      if (closed) return;
+      closed = true;
       cleanup();
-      closeOverlay();
+      closeOverlay(false);
       onDone();
     }
-    function onKey(e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); } else if (e.key === 'Escape') finish(); }
-    function cleanup() { window.removeEventListener('keydown', onKey); }
     $('#story-box', overlay).addEventListener('click', next);
     $('#story-skip', overlay).addEventListener('click', e => { e.stopPropagation(); finish(); });
     window.addEventListener('keydown', onKey);
@@ -445,8 +488,8 @@ const UI = (() => {
 
   /* ---------------- 聚义酒肆 ---------------- */
   const RECRUIT_RATES = [['blue', 0.50], ['purple', 0.35], ['red', 0.13], ['diamond', 0.02]];
-  const RECRUIT_COST = { single: 100, ten: 900, target: 300 };
-  const DUP_REFUND = 40;
+  const RECRUIT_COST = { single: RECRUIT_SINGLE_COST, ten: RECRUIT_TEN_COST };
+  const DUP_REFUND = RECRUIT_DUP_REFUND;
   function rollHero(minTier = 0) {
     let r = Math.random(), q = 'blue';
     for (const [k, w] of RECRUIT_RATES) { if (r < w) { q = k; break; } r -= w; }
@@ -485,7 +528,7 @@ const UI = (() => {
           <div class="rcard">
             <span class="rc-tag">定向</span>
             <h3>指名 · 求贤帖</h3>
-            <div class="rc-desc">去「一百单八将」任选一位未招募的好汉，花 ${RECRUIT_COST.target} 铜钱直接请上山。</div>
+            <div class="rc-desc">去「一百单八将」任选一位未招募的好汉直接请上山，按品质定价：${TARGET_COST_TEXT} 铜钱。</div>
             <div class="rc-rates"><span class="quality-diamond">已得 ${Object.keys(d.roster).length} / 108</span></div>
             <button class="btn dark" id="btn-to-roster">去名册选将</button>
           </div>
@@ -511,7 +554,6 @@ const UI = (() => {
     if (kind === 'ten' && !hasHigh) results[n - 1] = rollHero(3);
     let refund = 0;
     const cards = results.map(h => {
-      const isNew = !d.roster[h.id] || (d.roster[h.id] && false);
       const owned = !!d.roster[h.id];
       if (owned) { refund += DUP_REFUND; }
       else { d.roster[h.id] = { level: 1 }; if (d.team.length < TEAM_MAX) d.team.push(h.id); }
@@ -525,29 +567,28 @@ const UI = (() => {
   }
   function showReveal(cards, refund) {
     const overlay = $('#overlay');
-    overlay.className = 'show';
     const newCount = cards.filter(c => c.isNew).length;
     const best = cards.reduce((a, b) => QUALITY[b.hero.quality].tier > QUALITY[a.hero.quality].tier ? b : a, cards[0]);
-    overlay.innerHTML = `<div class="ov-backdrop"></div>
+    openOverlay(`<div class="ov-backdrop"></div>
       <div class="modal" style="width:min(720px, calc(100vw - 24px))">
         <h3>聚义招贤 · ${newCount} 位新好汉入伙</h3>
         <div class="reveal-grid">
           ${cards.map((c, i) => `<div class="reveal-card ${QUALITY[c.hero.quality].cls} ${c.hero.quality === 'diamond' || c.hero.quality === 'red' ? 'diamond' : ''}" style="animation-delay:${i * 70}ms">
             ${c.isNew ? '<span class="rv-new">新</span>' : '<span class="rv-dup">重复</span>'}
-            <div class="rv-art"><img src="${heroDetailArt(c.hero)}" alt="${c.hero.name}"></div>
-            <div class="rv-name">${c.hero.name}</div>
-            <div class="rv-epi">${c.hero.epithet} · ${c.hero.role}</div>
+            <div class="rv-art"><img src="${heroDetailArt(c.hero)}" alt="${escHTML(c.hero.name)}"${heroImgAttr(c.hero)}></div>
+            <div class="rv-name">${escHTML(c.hero.name)}</div>
+            <div class="rv-epi">${escHTML(c.hero.epithet)} · ${c.hero.role}</div>
           </div>`).join('')}
         </div>
-        <p style="text-align:center;font-size:13px;color:var(--text-dim);margin:8px 0 0">${refund > 0 ? `重复好汉已化为 ${refund} 铜钱返还 · ` : ''}高稀有度：${best.hero.epithet} · ${best.hero.name}（${QUALITY[best.hero.quality].name}）${newCount ? ' · 新好汉已尽量加入上阵队列' : ''}</p>
+        <p style="text-align:center;font-size:13px;color:var(--text-dim);margin:8px 0 0">${refund > 0 ? `重复好汉已化为 ${refund} 铜钱返还 · ` : ''}高稀有度：${escHTML(best.hero.epithet)} · ${escHTML(best.hero.name)}（${QUALITY[best.hero.quality].name}）${newCount ? ' · 新好汉已尽量加入上阵队列' : ''}</p>
         <div class="m-actions" style="justify-content:center">
           <button class="btn dark small" id="rv-again">再来一次</button>
           <button class="btn gold" id="rv-ok">收下</button>
         </div>
-      </div>`;
-    const close = () => { closeOverlay(); renderRecruit(); };
-    $('#rv-ok', overlay).addEventListener('click', close);
-    $('#rv-again', overlay).addEventListener('click', () => { closeOverlay(); doRecruit(cards.length === 10 ? 'ten' : 'single'); });
+      </div>`, { dismissible: true, onDismiss: () => { if (state.screen === 'recruit') renderRecruit(); } });
+    const ok = () => { closeOverlay(false); if (state.screen === 'recruit') renderRecruit(); };
+    $('#rv-ok', overlay).addEventListener('click', ok);
+    $('#rv-again', overlay).addEventListener('click', () => { closeOverlay(false); doRecruit(cards.length === 10 ? 'ten' : 'single'); });
   }
 
   /* ---------------- 一百单八将 ---------------- */
@@ -555,7 +596,6 @@ const UI = (() => {
     const root = $('#screen-roster');
     const d = Save.data;
     if (!state.roster.sel || !DB.byId[state.roster.sel]) state.roster.sel = d.team[0] || null;
-    const ownedCount = Object.keys(d.roster).length;
     root.innerHTML = `
       ${topbarHTML({ back: 'hub' })}
       <div class="roster-body">
@@ -578,8 +618,8 @@ const UI = (() => {
     box.innerHTML = `<span class="ts-lbl">上阵 ${d.team.length}/${TEAM_MAX}</span>` + d.team.map(id => {
       const h = DB.byId[id];
       return `<span class="ts-slot quality-${h.quality}">
-        <span class="ts-ava"><img src="${heroArt(h)}" alt="${h.name}"></span>${h.name}
-        <button data-remove="${h.id}" title="下阵" ${d.team.length <= 1 ? 'disabled' : ''}>✕</button>
+        <span class="ts-ava"><img src="${heroArt(h)}" alt="${escHTML(h.name)}"${heroImgAttr(h)}></span>${escHTML(h.name)}
+        <button data-remove="${h.id}" title="下阵" aria-label="下阵 ${escHTML(h.name)}" ${d.team.length <= 1 ? 'disabled' : ''}>✕</button>
       </span>`;
     }).join('') + Array.from({ length: TEAM_MAX - d.team.length }).map(() => `<span class="ts-slot empty">空位</span>`).join('');
     $$('[data-remove]', box).forEach(b => b.addEventListener('click', e => {
@@ -623,9 +663,9 @@ const UI = (() => {
         ${owned ? `<span class="hc-lv">Lv.${lv}</span>` : ''}
         <span class="hc-role">${ROLES[h.role].icon}</span>
         ${inTeam ? '<span class="hc-team">上阵</span>' : ''}
-        <span class="hc-art"><img src="${heroThumb(h)}" alt="${h.name}" loading="lazy"></span>
-        <span class="hc-name">${h.name}</span>
-        <span class="hc-epi">${h.epithet}</span>
+        <span class="hc-art"><img src="${heroArt(h)}" alt="${escHTML(h.name)}" loading="lazy"${heroImgAttr(h)}></span>
+        <span class="hc-name">${escHTML(h.name)}</span>
+        <span class="hc-epi">${escHTML(h.epithet)}</span>
         ${owned ? '' : '<span class="hc-lock">未招募</span>'}
       </button>`;
     }).join('') || `<div class="rd-empty" style="grid-column:1/-1">没有符合条件的好汉</div>`;
@@ -647,14 +687,16 @@ const UI = (() => {
     const inTeam = d.team.includes(h.id);
     const q = QUALITY[h.quality];
     const canLevel = owned && lv < MAX_LEVEL && d.coins >= nextCost;
-    const canRecruit = !owned && d.coins >= RECRUIT_COST.target;
+    const targetCost = RECRUIT_TARGET_COST[h.quality] || 350;
+    const canRecruit = !owned && d.coins >= targetCost;
     const skill2Unlocked = lv >= LEVEL_UNLOCK_SKILL2;
+    const teamRanks = d.team.map(id => DB.byId[id].rank);
     box.innerHTML = `
       <div class="rd-head">
-        <div class="rd-art ${q.cls}"><img src="${heroDetailArt(h)}" alt="${h.name}">${h.q ? '<span class="rd-special">专属立绘</span>' : ''}</div>
+        <div class="rd-art ${q.cls}"><img src="${heroDetailArt(h)}" alt="${escHTML(h.name)}"${heroImgAttr(h)}>${h.q ? '<span class="rd-special">专属立绘</span>' : ''}</div>
         <div class="rd-meta">
-          <div class="rd-name">${h.name}</div>
-          <div class="rd-epi"><b>${h.epithet}</b> · ${h.star}</div>
+          <div class="rd-name">${escHTML(h.name)}</div>
+          <div class="rd-epi"><b>${escHTML(h.epithet)}</b> · ${escHTML(h.star)}</div>
           <div class="rd-tags">
             <span class="rd-tag ${q.cls}"><span class="q-dot"></span> ${q.name}将</span>
             <span class="rd-tag">${ROLES[h.role].icon} ${h.role}</span>
@@ -662,7 +704,7 @@ const UI = (() => {
           </div>
         </div>
       </div>
-      <div class="rd-bio">${h.bio}${h.story ? ' ' + h.story.text.slice(0, 70) + '…' : ''}</div>
+      <div class="rd-bio">${escHTML(h.bio)}${h.story ? ' ' + escHTML(h.story.text.slice(0, 70)) + '…' : ''}</div>
       <div class="rd-stats">
         <div class="rd-stat"><b>${st.hp}</b><span>生命</span></div>
         <div class="rd-stat"><b>${st.atk}</b><span>攻击</span></div>
@@ -673,16 +715,25 @@ const UI = (() => {
         <h4>职业克制 <small>${ROLES[h.role].desc} · 克制 ×${COUNTER_HI} / 被克 ×${COUNTER_LO}</small></h4>
       </div>
       <div class="rd-block">
-        <h4>被动 · ${h.passive.name} <small>${h.passive.trigger}</small></h4>
-        <p>${h.passive.desc}</p>
+        <h4>被动 · ${escHTML(h.passive.name)} <small>${escHTML(h.passive.trigger)}</small></h4>
+        <p>${escHTML(h.passive.desc)}</p>
       </div>
       ${h.skills.map((s, i) => {
         const locked = i === 1 && !skill2Unlocked;
         return `<div class="rd-block ${locked ? 'locked' : ''}">
-          <h4>${i === 0 ? '名将技' : '觉醒技'} · ${s.name} <small>主动 · 射程 ${s.range} · 每场 1 次${locked ? ' · Lv.' + LEVEL_UNLOCK_SKILL2 + ' 解锁' : ''}</small></h4>
-          <p>${locked ? `升级到 Lv.${LEVEL_UNLOCK_SKILL2} 后可携带第二个主动技上阵。` : s.description}</p>
+          <h4>${i === 0 ? '名将技' : '觉醒技'} · ${escHTML(s.name)} <small>主动 · 射程 ${s.range} · 每场 1 次${locked ? ' · Lv.' + LEVEL_UNLOCK_SKILL2 + ' 解锁' : ''}</small></h4>
+          <p>${locked ? `升级到 Lv.${LEVEL_UNLOCK_SKILL2} 后可携带第二个主动技上阵。` : escHTML(s.description)}</p>
         </div>`;
       }).join('')}
+      <div class="rd-block">
+        <h4>羁绊合击 <small>上阵队列满足名单即开场触发</small></h4>
+        ${DB.bonds.map(b => {
+          const active = b.members.every(r => teamRanks.includes(r));
+          const have = b.members.filter(r => teamRanks.includes(r)).length;
+          const names = b.members.map(r => DB.byRank[r] ? DB.byRank[r].name : '').join('、');
+          return `<p class="rd-bond ${active ? 'on' : ''}">${active ? '✦ ' : ''}<b>${b.name}</b>（${names}）${escHTML(b.description)} <em>${active ? '已激活' : `${have}/${b.members.length}`}</em></p>`;
+        }).join('')}
+      </div>
       ${owned ? `
         <div class="rd-block">
           <div class="rd-lv" style="margin-bottom:8px">
@@ -693,14 +744,14 @@ const UI = (() => {
             <button class="btn gold small" data-level ${canLevel ? '' : 'disabled'}>${lv >= MAX_LEVEL ? '已满级' : `升级 · 🪙 ${nextCost}`}</button>
             <button class="btn dark small" data-team>${inTeam ? '下阵' : '上阵'}</button>
           </div>
-          ${lv >= MAX_LEVEL ? '' : `<p style="font-size:11.5px;color:var(--text-dim);margin-top:8px">升级后：生命 ${DB.stats(h, lv + 1).hp} · 攻击 ${DB.stats(h, lv + 1).atk}${lv + 1 === LEVEL_UNLOCK_SKILL2 ? ' · 解锁觉醒技' : ''}</p>`}
+          ${lv >= MAX_LEVEL ? '' : `<p style="font-size:11.5px;color:var(--text-dim);margin-top:8px">升级后：生命 ${DB.stats(h, lv + 1).hp} · 攻击 ${DB.stats(h, lv + 1).atk}${lv + 1 === LEVEL_UNLOCK_SKILL2 ? ' · 解锁觉醒技' : ''} · 品质越高升级费用越高</p>`}
         </div>
       ` : `
         <div class="rd-block">
           <div class="rd-actions">
-            <button class="btn gold" data-recruit-target ${canRecruit ? '' : 'disabled'}>招募 · 🪙 ${RECRUIT_COST.target}</button>
+            <button class="btn gold" data-recruit-target ${canRecruit ? '' : 'disabled'}>招募 · 🪙 ${targetCost}</button>
           </div>
-          ${canRecruit ? '' : `<p style="font-size:11.5px;color:var(--text-dim);margin-top:8px">铜钱不足（需要 ${RECRUIT_COST.target}）。可在聚义酒肆招贤或征战获取。</p>`}
+          ${canRecruit ? '' : `<p style="font-size:11.5px;color:var(--text-dim);margin-top:8px">铜钱不足（${q.name}将需 ${targetCost}）。可在聚义酒肆招贤或征战获取。</p>`}
         </div>`}
     `;
     const lvBtn = $('[data-level]', box);
@@ -721,7 +772,7 @@ const UI = (() => {
     });
     const recBtn = $('[data-recruit-target]', box);
     if (recBtn) recBtn.addEventListener('click', () => {
-      if (!Save.spend('coins', RECRUIT_COST.target)) { toast('铜钱不足'); Sound.play('error'); return; }
+      if (!Save.spend('coins', targetCost)) { toast('铜钱不足'); Sound.play('error'); return; }
       Save.grantHero(h.id); Save.save();
       Sound.play('buy'); toast(`${h.epithet} · ${h.name} 入伙！`);
       refreshResourceChips(); renderTeamSlots(); renderRosterGrid(); renderRosterDetail(); renderRosterFilters();
@@ -729,15 +780,12 @@ const UI = (() => {
   }
 
   /* ---------------- 弹窗 ---------------- */
-  function closeOverlay() {
-    const ov = $('#overlay');
-    if (ov) { ov.className = ''; ov.innerHTML = ''; }
-  }
   function confirmModal(title, text, okLabel = '确定', cancelLabel = '取消') {
     return new Promise(resolve => {
       const ov = $('#overlay');
-      ov.className = 'show';
-      ov.innerHTML = `<div class="ov-backdrop"></div>
+      let done = false;
+      const finish = v => { if (done) return; done = true; resolve(v); };
+      openOverlay(`<div class="ov-backdrop"></div>
         <div class="modal">
           <h3>${title}</h3>
           <p>${text}</p>
@@ -745,26 +793,26 @@ const UI = (() => {
             <button class="btn dark small" data-c="0">${cancelLabel}</button>
             <button class="btn gold" data-c="1">${okLabel}</button>
           </div>
-        </div>`;
+        </div>`, { dismissible: true, onDismiss: () => finish(false) });
       $$('[data-c]', ov).forEach(b => b.addEventListener('click', () => {
-        const v = b.dataset.c === '1'; Sound.play('click'); closeOverlay(); resolve(v);
+        const v = b.dataset.c === '1'; Sound.play('click'); closeOverlay(false); finish(v);
       }));
     });
   }
   function showHelp() {
     const ov = $('#overlay');
-    ov.className = 'show';
     const items = [
       ['标', '<b>目标</b>：击破全部敌军即获胜；我方全灭或超过 30 回合则失败。'],
-      ['阵', '<b>布阵</b>：开战前把好汉放到左侧三列蓝格。点好汉、再点蓝格放置；点已站人的格子可互换位置。'],
-      ['行', '<b>行动</b>：每回合每位好汉可移动一次（蓝格，点原地=不移动），再普攻或施放一次技能。点已走到的原位可「撤回走位」。'],
-      ['技', '<b>名将技</b>：每场战斗限用一次。先点技能按钮，金色格为可选目标，再点亮起的格子确认释放。'],
+      ['阵', '<b>布阵</b>：开战前把好汉放到左侧三列蓝格。点好汉、再点蓝格放置；点已站人的格子可互换位置；点敌军可查看其射程与首领机制。'],
+      ['行', '<b>行动</b>：每回合每位好汉可沿蓝格移动一次（点击蓝格即走，走错可点原位或「撤回走位」），再普攻或施放一次技能。'],
+      ['技', '<b>名将技</b>：每场战斗限用一次。先点技能按钮，金色格为可选目标；悬停可预览全部命中格，再点目标格释放。'],
       ['克', '<b>职业克制</b>：战士克射手、射手克谋士、谋士克战士（×1.35）；被克 ×0.78。暴击 20% 概率 ×1.5。'],
       ['状', '<b>状态</b>：眩晕跳过下次行动；虚弱伤害 -22%；灼烧每回合损失 8% 生命；护盾先挡伤害。'],
-      ['强', '<b>成长</b>：铜钱用于升级（Lv.3 解锁第二技能）与招募。指挥 5 人上阵，注意前排与射手的站位。'],
+      ['绊', '<b>羁绊合击</b>：特定好汉同队开场自动触发合击，名单与倍率在名册的「羁绊合击」栏可查。'],
+      ['强', '<b>成长</b>：铜钱用于升级（Lv.3 解锁第二技能）与招募；蓝紫将升级更便宜，适合过渡。'],
       ['存', '<b>存档</b>：进度保存在本机浏览器 localStorage，可在下方重置。'],
     ];
-    ov.innerHTML = `<div class="ov-backdrop"></div>
+    openOverlay(`<div class="ov-backdrop"></div>
       <div class="modal">
         <h3>玩法说明</h3>
         <div class="help-grid">${items.map(([ic, t]) => `<div class="help-item"><span class="hi-ic">${ic}</span><span>${t}</span></div>`).join('')}</div>
@@ -772,22 +820,28 @@ const UI = (() => {
           <button class="btn dark small" id="help-reset">重置本地存档</button>
           <button class="btn gold" id="help-ok">知道了</button>
         </div>
-      </div>`;
-    $('#help-ok', ov).addEventListener('click', () => { Sound.play('click'); closeOverlay(); });
+      </div>`, { dismissible: true });
+    $('#help-ok', ov).addEventListener('click', () => { Sound.play('click'); closeOverlay(false); });
     $('#help-reset', ov).addEventListener('click', async () => {
       const ok = await confirmModal('重置存档', '将清空本机全部进度（铜钱、好汉、等级、通关记录），确定吗？', '清空并回到标题', '取消');
       if (ok) { Save.reset(); go('title'); }
     });
-    $('.ov-backdrop', ov).addEventListener('click', closeOverlay);
+    $('.ov-backdrop', ov).addEventListener('click', () => closeOverlay(true));
   }
 
   /* ---------------- 键盘 ---------------- */
   window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      const ov = $('#overlay');
-      if (ov.classList.contains('show')) { closeOverlay(); }
-    }
+    if (e.key !== 'Escape') return;
+    const ov = $('#overlay');
+    if (!ov.classList.contains('show')) return;
+    if (overlayCtx && overlayCtx.dismissible === false) return; // 结算弹窗不可用 Esc 关闭
+    closeOverlay(true);
   });
+  // 跨午夜停留页面时自动刷新每日军令
+  setInterval(() => {
+    if (!Save.data || state.screen === 'battle') return;
+    if (Save.dailyReset()) { refreshResourceChips(); toast(`新的一天，军令恢复至 ${TOKEN_MAX}`); }
+  }, 30000);
 
   return { go, toast, showHelp, closeOverlay, confirmModal, get screen() { return state.screen; } };
 })();

@@ -5,7 +5,8 @@ const Sound = (() => {
   let musicOn = true;
   const audio = new Audio();
   audio.loop = true; audio.preload = 'auto'; audio.volume = 0;
-  let curTrack = null, fadeTimer = 0, targetVol = 0.42, started = false;
+  let curTrack = null, fadeTimer = 0, targetVol = 0.42;
+  let inTimer = 0;
   const TRACKS = {
     hub: 'assets/audio/daily-guzheng.m4a',
     recruit: 'assets/audio/daily-pipa.m4a',
@@ -93,43 +94,50 @@ const Sound = (() => {
     bindUnlock();
     if (track === curTrack) return;
     curTrack = track;
-    clearInterval(fadeTimer);
+    clearInterval(fadeTimer); clearInterval(inTimer);
     targetVol = vol || 0.42;
     if (!track) { fadeOut(); return; }
     const url = TRACKS[track];
     if (!url) return;
+    if (!musicOn) { audio.pause(); audio.src = url; audio.volume = 0; return; }
     const swap = () => {
       audio.src = url; audio.volume = 0;
       const p = audio.play();
       if (p && p.catch) p.catch(() => {});
       fadeIn();
     };
-    if (!audio.src) { swap(); return; }
+    if (!audio.src || audio.paused) { swap(); return; }
     // 短淡出后切换
     let v = audio.volume;
     fadeTimer = setInterval(() => {
       v = Math.max(0, v - 0.08);
       audio.volume = v;
-      if (v <= 0) { clearInterval(fadeTimer); swap(); }
+      if (v <= 0) { clearInterval(fadeTimer); fadeTimer = 0; swap(); }
     }, 30);
   }
-  let inTimer = 0;
   function fadeIn() {
     clearInterval(inTimer);
+    if (!musicOn) { audio.volume = 0; return; }
     inTimer = setInterval(() => {
       const target = musicOn ? targetVol : 0;
       audio.volume = Math.min(target, audio.volume + 0.03);
-      if (audio.volume >= target) clearInterval(inTimer);
+      if (audio.volume >= target) { clearInterval(inTimer); inTimer = 0; }
     }, 60);
   }
   function fadeOut() {
-    clearInterval(inTimer);
+    clearInterval(inTimer); inTimer = 0;
+    if (audio.volume <= 0) { audio.pause(); return; }
     inTimer = setInterval(() => {
       audio.volume = Math.max(0, audio.volume - 0.06);
-      if (audio.volume <= 0) { clearInterval(inTimer); audio.pause(); }
+      if (audio.volume <= 0) { clearInterval(inTimer); inTimer = 0; audio.pause(); }
     }, 40);
   }
-  function setMusicOn(on) { musicOn = on; if (on) { if (curTrack && audio.src) { audio.play().catch(() => {}); fadeIn(); } } else { fadeOut(); } }
+  function setMusicOn(on) {
+    musicOn = on;
+    if (on) {
+      if (curTrack && audio.src) { const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeIn(); }
+    } else { fadeOut(); }
+  }
   function setSfxOn(on) { sfxOn = on; }
   return { play, setTrack, setMusicOn, setSfxOn, ensure, get musicOn() { return musicOn; }, get sfxOn() { return sfxOn; } };
 })();
