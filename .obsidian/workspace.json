@@ -315,6 +315,8 @@
   },
   "active": "cf7218e647bcbde7",
   "lastOpenFiles": [
+    "projects/hex-cages-2026/index.html",
+    "projects/hex-cages-2026",
     "briefs/2026-12-24.md",
     "inbox/shuihu-remake-review-2026-12-22/screenshots/24-bonds-opening.jpg",
     "inbox/shuihu-remake-review-2026-12-22/screenshots/23-mobile-portrait-deploy.jpg",
@@ -342,7 +344,6 @@
     "inbox/shuihu-remake-review-2026-12-22/game/assets/audio/battle-boss.m4a",
     "inbox/shuihu-remake-review-2026-12-22/game/tools/shots-mobile.cjs",
     "inbox/shuihu-remake-review-2026-12-22/game/tools/prepare_assets.py",
-    "inbox/shuihu-remake-review-2026-12-22/game/tools/e2e.cjs",
     "inbox/shuihu-remake-review-2026-12-22/game/README.md",
     "skills/router/references/engine-detection.md",
     "skills/router/references/routing-table.md",
@@ -359,7 +360,6 @@
     "skills/game-loop/references/checkpoints.md",
     "skills/game-loop/SKILL.md",
     "skills/game-jam/SKILL.md",
-    "skills/game-docs/references/workflow-modes.md",
-    "skills/game-docs/references/gdd-template.md"
+    "skills/game-docs/references/workflow-modes.md"
   ]
 }
