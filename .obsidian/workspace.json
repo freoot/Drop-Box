@@ -315,6 +315,7 @@
   },
   "active": "cf7218e647bcbde7",
   "lastOpenFiles": [
+    "briefs/2026-12-26.md",
     "briefs/2026-12-25.md",
     "projects/hex-cages-2026/index.html",
     "projects/hex-cages-2026",
@@ -359,7 +360,6 @@
     "skills/game-loop/references/direction.md",
     "skills/game-loop/references/checkpoints.md",
     "skills/game-loop/SKILL.md",
-    "skills/game-jam/SKILL.md",
-    "skills/game-docs/references/workflow-modes.md"
+    "skills/game-jam/SKILL.md"
   ]
 }
