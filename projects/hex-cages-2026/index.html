@@ -74,8 +74,8 @@
     <input id="spin" type="range" min="0" max="3" step="0.05" value="1"></label>
   <label class="ctl"><span class="lab"><span>Bounciness</span><output id="bounceOut">0.60</output></span>
     <input id="bounce" type="range" min="0" max="0.95" step="0.01" value="0.6"></label>
-  <label class="ctl"><span class="lab"><span>Ball count</span><output id="maxOut">300</output></span>
-    <input id="maxBalls" type="range" min="1" max="300" step="1" value="300"></label>
+  <label class="ctl"><span class="lab"><span>Ball count</span><output id="maxOut">1</output></span>
+    <input id="maxBalls" type="range" min="1" max="300" step="1" value="1"></label>
   <div class="row">
     <label class="sw"><input id="slow" type="checkbox">Slow motion</label>
     <label class="sw"><input id="sound" type="checkbox" checked>Sound</label>
@@ -84,7 +84,7 @@
     <button id="reset" type="button">Reset</button>
     <span class="count" id="count">1 / 300 balls</span>
   </div>
-  <div class="hint">Drag to orbit · scroll to zoom · B adds 10 balls</div>
+  <div class="hint">Drag to orbit · scroll to zoom</div>
 </div>
 
 <!-- ======================================================================
@@ -135,9 +135,9 @@ function create(opts) {
   opts = opts || {};
   const rand = opts.random || Math.random;
   const NUM_COLORS = opts.numColors || 6;
-  const MAXB = 300, MAX_SHARDS = 160, VMAX = 22, ITER = 3;
-  const R_MIN = 0.08, R_MAX = 0.22;
-  const DMG_V0 = 2.3, DMG_K = 0.09;          // panel damage: impact speed threshold and scale
+  const MAXB = 300, MAX_SHARDS = 96, VMAX = 22, ITER = 4;
+  const R_MIN = 0.12, R_MAX = 0.27;
+  const DMG_V0 = 2.1, DMG_K = 0.11;          // panel damage: impact speed threshold and scale
   const params = { gravity: 9.8, spin: 1, restitution: 0.6, maxBalls: 300, friction: 0.3 };
   const state = { count: 0, evCount: 0, time: 0, spawnTimer: 0, colorsDirty: true, shardId: 0 };
 
@@ -155,9 +155,9 @@ function create(opts) {
   // Sizes chosen so each cage's bounding sphere fits inside the next cage's insphere with a gap
   // larger than the biggest ball: balls can never be pinched between two counter-rotating cages.
   const cages = [
-    makeCage(1.35, 1.05, [0, 1, 0], [0, 0, 1],  0.62,  0.43, 0.4, 0.2, true, 1.0, 0.6),
-    makeCage(3.0,  2.4,  [0, 1, 0], [1, 0, 0], -0.34, -0.24, 0.1, 0.5, true, 1.8, 1.0),
-    makeCage(6.5,  6.5 * COS30, [0, 1, 0], [1, 0, 0], 0.15, 0.105, 0.0, 0.35, false, 1, 1),
+    makeCage(1.40, 1.12, [0, 1, 0], [0, 0, 1], 0.62, 0.43, 0.4, 0.2, true, 1.0, 0.6),
+    makeCage(3.25, 2.65, [0, 1, 0], [1, 0, 0], -0.34, -0.24, 0.1, 0.5, true, 1.7, 0.95),
+    makeCage(6.50, 6.50 * COS30, [0, 1, 0], [1, 0, 0], 0.15, 0.105, 0.0, 0.35, false, 1, 1),
   ];
   const _qa = [0, 0, 0, 1], _qb = [0, 0, 0, 1], _m = new Float64Array(9);
   function updateCages(h) {
@@ -232,7 +232,7 @@ function create(opts) {
     if (j < 6) {
       const cs = NX[j], sn = NZ[j];
       const s = c.a - (x * cs + z * sn);
-      if (inside ? s >= r : s <= -r) return false;
+      if (inside ? s >= r : (s <= -r || s >= r)) return false;
       const t = -x * sn + z * cs;
       const tc = t < -c.hw ? -c.hw : t > c.hw ? c.hw : t;
       const yc = y < -c.hh ? -c.hh : y > c.hh ? c.hh : y;
@@ -251,7 +251,7 @@ function create(opts) {
     }
     const sy = j === 6 ? 1 : -1;
     const s = c.hh - sy * y;
-    if (inside ? s >= r : s <= -r) return false;
+    if (inside ? s >= r : (s <= -r || s >= r)) return false;
     let inHex = true, best = -1, bestD2 = Infinity, bqx = 0, bqz = 0, bClamp = false, bNb = 0;
     for (let k = 0; k < 6; k++) {
       if (x * NX[k] + z * NZ[k] - c.a > 0) {
@@ -360,41 +360,85 @@ function create(opts) {
     const c = cages[ci], pan = c.panels[j];
     pan.intact = false; pan.damage = 1; pan.cracks.length = 0;
     c.edgesDirty = true; c.cracksDirty = true;
-    const poly = panelPoly(c, j);
     panelTo2D(c, j, lx, ly, lz, _uv);
-    let u0 = _uv[0] * 0.85, v0 = _uv[1] * 0.85;
-    for (let g = 0; g < 8 && !inPanel(c, j, u0, v0, 0.05); g++) { u0 *= 0.8; v0 *= 0.8; }
-    // Perimeter points (polygon corners plus random points along each edge), then a fan from the impact.
-    const pts = [];
-    for (let k = 0; k < poly.length; k++) {
-      const A = poly[k], B = poly[(k + 1) % poly.length];
-      pts.push(A);
-      const extra = 1 + (rand() < 0.5 ? 1 : 0), ts = [];
-      for (let e = 0; e < extra; e++) ts.push(0.2 + 0.6 * rand());
-      ts.sort((p, q) => p - q);
-      for (const t of ts) pts.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]);
-    }
+    let u0 = _uv[0], v0 = _uv[1];
     const tris = [];
-    for (let k = 0; k < pts.length; k++) {
-      const A = pts[k], B = pts[(k + 1) % pts.length];
-      tris.push([u0, v0, A[0], A[1], B[0], B[1]]);
-    }
-    // Split long triangles so shards stay smaller than the gap to the next cage.
-    for (let q = 0, guard = 0; q < tris.length && tris.length < 28 && guard < 200; q++, guard++) {
-      const t = tris[q];
-      let best = -1, bl = c.shardLen;
-      for (let e = 0; e < 3; e++) {
-        const a = e * 2, b = ((e + 1) % 3) * 2;
-        const l = Math.hypot(t[b] - t[a], t[b + 1] - t[a + 1]);
-        if (l > bl) { bl = l; best = e; }
+    const quadTris = (a, b, d, e) => {
+      const d1 = Math.hypot(a[0] - d[0], a[1] - d[1]);
+      const d2 = Math.hypot(b[0] - e[0], b[1] - e[1]);
+      if (d1 <= d2) { tris.push([a[0], a[1], b[0], b[1], d[0], d[1]], [a[0], a[1], d[0], d[1], e[0], e[1]]); }
+      else { tris.push([a[0], a[1], b[0], b[1], e[0], e[1]], [b[0], b[1], d[0], d[1], e[0], e[1]]); }
+    };
+    if (j < 6) {
+      // Rectangular side panel: jittered grid split along shorter diagonals for compact chunks.
+      u0 = Math.max(-c.hw * 0.8, Math.min(c.hw * 0.8, u0));
+      v0 = Math.max(-c.hh * 0.8, Math.min(c.hh * 0.8, v0));
+      const nx = ci === 0 ? 2 : 3, ny = 2;
+      const cw = (c.hw * 2) / nx, ch = (c.hh * 2) / ny;
+      const grid = [];
+      let nearI = -1, nearJ = -1, nearD2 = Infinity;
+      for (let iy = 0; iy <= ny; iy++) {
+        const row = [];
+        for (let ix = 0; ix <= nx; ix++) {
+          let u = -c.hw + ix * cw, v = -c.hh + iy * ch;
+          const bx = ix === 0 || ix === nx, by = iy === 0 || iy === ny;
+          if (!bx) u += (rand() - 0.5) * cw * (by ? 0.30 : 0.44);
+          if (!by) v += (rand() - 0.5) * ch * (bx ? 0.30 : 0.44);
+          if (!bx && !by) {
+            const d2 = (u - u0) ** 2 + (v - v0) ** 2;
+            if (d2 < nearD2) { nearD2 = d2; nearI = ix; nearJ = iy; }
+          }
+          row.push([u, v]);
+        }
+        grid.push(row);
       }
-      if (best < 0) continue;
-      const a = best * 2, b = ((best + 1) % 3) * 2, o = ((best + 2) % 3) * 2;
-      const f = 0.4 + 0.2 * rand();
-      const mu = t[a] + (t[b] - t[a]) * f, mv = t[a + 1] + (t[b + 1] - t[a + 1]) * f;
-      tris[q] = [t[a], t[a + 1], mu, mv, t[o], t[o + 1]];
-      tris.push([mu, mv, t[b], t[b + 1], t[o], t[o + 1]]);
-      q--;
+      if (nearI > 0 && nearJ > 0) {
+        const p = grid[nearJ][nearI];
+        p[0] = Math.max(-c.hw + cw * 0.3, Math.min(c.hw - cw * 0.3, p[0] + (u0 - p[0]) * 0.4));
+        p[1] = Math.max(-c.hh + ch * 0.3, Math.min(c.hh - ch * 0.3, p[1] + (v0 - p[1]) * 0.4));
+      }
+      for (let iy = 0; iy < ny; iy++) {
+        for (let ix = 0; ix < nx; ix++) {
+          quadTris(grid[iy][ix], grid[iy][ix + 1], grid[iy + 1][ix + 1], grid[iy + 1][ix]);
+        }
+      }
+    } else {
+      // Hex cap panel: clamp impact near origin so wedges stay compact (never acute needles).
+      const maxR = c.a * 0.38, r0 = Math.hypot(u0, v0);
+      if (r0 > maxR) { const s = maxR / r0; u0 *= s; v0 *= s; }
+      const poly = panelPoly(c, j);
+      if (ci === 0) {
+        for (let k = 0; k < 6; k++) {
+          const A = poly[k], B = poly[(k + 1) % 6];
+          tris.push([u0, v0, A[0], A[1], B[0], B[1]]);
+        }
+        for (let q = 0, guard = 0; q < tris.length && tris.length < 18 && guard < 100; q++, guard++) {
+          const t = tris[q];
+          let best = -1, bl = c.shardLen;
+          for (let e = 0; e < 3; e++) {
+            const a = e * 2, b = ((e + 1) % 3) * 2;
+            const l = Math.hypot(t[b] - t[a], t[b + 1] - t[a + 1]);
+            if (l > bl) { bl = l; best = e; }
+          }
+          if (best < 0) continue;
+          const a = best * 2, b = ((best + 1) % 3) * 2, o = ((best + 2) % 3) * 2;
+          const mu = (t[a] + t[b]) * 0.5, mv = (t[a + 1] + t[b + 1]) * 0.5;
+          tris[q] = [t[a], t[a + 1], mu, mv, t[o], t[o + 1]];
+          tris.push([mu, mv, t[b], t[b + 1], t[o], t[o + 1]]);
+          q--;
+        }
+      } else {
+        const ring = [];
+        for (let k = 0; k < 6; k++) {
+          const f = 0.46 + 0.12 * rand();
+          ring.push([u0 + (poly[k][0] - u0) * f, v0 + (poly[k][1] - v0) * f]);
+        }
+        for (let k = 0; k < 6; k++) {
+          const k1 = (k + 1) % 6;
+          tris.push([u0, v0, ring[k][0], ring[k][1], ring[k1][0], ring[k1][1]]);
+          quadTris(ring[k], poly[k], poly[k1], ring[k1]);
+        }
+      }
     }
     const sign = inside ? 1 : -1;
     for (const t of tris) makeShard(ci, j, t, sign, imp, u0, v0);
@@ -405,7 +449,7 @@ function create(opts) {
   function makeShard(ci, j, t, sign, imp, u0, v0) {
     const c = cages[ci], m = c.m;
     const uc = (t[0] + t[2] + t[4]) / 3, vc = (t[1] + t[3] + t[5]) / 3;
-    const thick = 0.022 + rand() * 0.018;
+    const thick = 0.032 + rand() * 0.016;
     let dux, duy, duz, dvx, dvy, dvz;
     if (j < 6) { dux = -NZ[j]; duy = 0; duz = NX[j]; dvx = 0; dvy = 1; dvz = 0; }
     else { dux = 1; duy = 0; duz = 0; dvx = 0; dvy = 0; dvz = 1; }
@@ -438,7 +482,7 @@ function create(opts) {
       wx: (rand() - 0.5) * 8, wy: (rand() - 0.5) * 8, wz: (rand() - 0.5) * 8,
       q, m: new Float64Array(9), verts, thick, bound,
       invM: 1 / mass, invI: 1 / (mass * Math.max(0.004, mr2) * 0.5),
-      age: 0, life: 8 + rand() * 4,
+      age: 0, life: 5.5 + rand() * 3.0,
     };
     qToM(s.m, s.q);
     shards.push(s);
@@ -454,7 +498,7 @@ function create(opts) {
       const imp = -vn;
       if (c.breakable && imp > DMG_V0) {
         const pan = c.panels[j];
-        const inc = (imp - DMG_V0) * MASS[i] * DMG_K / c.strength;
+        const inc = Math.min(0.42, (imp - DMG_V0) * Math.pow(MASS[i], 0.65) * DMG_K / c.strength);
         pan.damage += inc;
         const m = c.m;
         const lx = m[0] * cx + m[3] * cy + m[6] * cz, ly = m[1] * cx + m[4] * cy + m[7] * cz, lz = m[2] * cx + m[5] * cy + m[8] * cz;
@@ -554,7 +598,7 @@ function create(opts) {
   }
 
   // ---------------------------------------------------------------- broadphase: uniform grid, counting sort
-  const CELL = 0.46, GMIN = -9.2, GN = 40, NC = GN * GN * GN;
+  const CELL = 0.62, GMIN = -9.3, GN = 30, NC = GN * GN * GN;
   const cellStart = new Int32Array(NC + 1), cellOf = new Int32Array(MAXB), sorted = new Int32Array(MAXB);
   const CIX = new Int32Array(MAXB), CIY = new Int32Array(MAXB), CIZ = new Int32Array(MAXB);
   const PAIR_MAX = 16384, PA = new Int32Array(PAIR_MAX), PB = new Int32Array(PAIR_MAX);
@@ -757,6 +801,11 @@ function create(opts) {
     }
     broadphase(n);
     for (let it = 0; it < ITER; it++) {
+      for (let i = 0; i < n; i++) {
+        const mb = MEM[i];
+        ballCage(i, mb, true);
+        if (mb > 0) ballCage(i, mb - 1, false);
+      }
       for (let k = 0; k < pairCount; k++) solvePair(PA[k], PB[k]);
       for (let k = 0; k < shards.length; k++) {
         const s = shards[k];
@@ -764,11 +813,11 @@ function create(opts) {
         shardCage(s, s.mem, true);
         if (s.mem > 0) shardCage(s, s.mem - 1, false);
       }
-      for (let i = 0; i < n; i++) {
-        const mb = MEM[i];
-        ballCage(i, mb, true);
-        if (mb > 0) ballCage(i, mb - 1, false);
-      }
+    }
+    for (let i = 0; i < n; i++) {
+      const mb = MEM[i];
+      ballCage(i, mb, true);
+      if (mb > 0) ballCage(i, mb - 1, false);
     }
   }
 
@@ -788,7 +837,7 @@ function create(opts) {
 
   function spawnBall() {
     if (state.count >= MAXB) return -1;
-    const r = R_MIN + (R_MAX - R_MIN) * Math.pow(rand(), 1.7);
+    const r = R_MIN + (R_MAX - R_MIN) * Math.pow(rand(), 1.35);
     const density = 0.7 + 0.7 * rand();
     let x = 0, y = 0, z = 0, mem = -1;
     for (let ci = 0; ci < 3 && mem < 0; ci++) {
@@ -819,7 +868,7 @@ function create(opts) {
     const qa = rand() * TAU, qu = rand() * 2 - 1, qs = Math.sqrt(1 - qu * qu), qh = rand() * Math.PI;
     QX[i] = Math.cos(qa) * qs * Math.sin(qh); QY[i] = qu * Math.sin(qh); QZ[i] = Math.sin(qa) * qs * Math.sin(qh); QW[i] = Math.cos(qh);
     RAD[i] = r;
-    MASS[i] = density * Math.pow(r / 0.14, 3);
+    MASS[i] = density * Math.pow(r / 0.18, 3);
     INVM[i] = 1 / MASS[i];
     COL[i] = Math.floor(rand() * NUM_COLORS);
     const norm = (r - R_MIN) / (R_MAX - R_MIN);
@@ -831,12 +880,15 @@ function create(opts) {
 
   function reset() {
     state.count = 0; state.spawnTimer = 0; state.evCount = 0; state.colorsDirty = true;
+    params.maxBalls = 300;
     for (const s of shards) removedShards.push(s);
     shards.length = 0; breaks.length = 0; crackEvents.length = 0;
     for (const c of cages) {
+      c.alpha = c.a0; c.beta = c.b0;
       for (const p of c.panels) { p.intact = true; p.damage = 0; p.cracks.length = 0; }
       c.edgesDirty = true; c.cracksDirty = true;
     }
+    updateCages(0);
     spawnBall();
   }
 
@@ -886,16 +938,16 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAL.bg);
 const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.5, 200);
-camera.position.set(19, 7.5, 24);
+camera.position.set(22.5, 9.0, 28.5);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, -1.2, 0);
+controls.target.set(0, -1.6, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.enablePan = false;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.7;
-controls.minDistance = 13;
-controls.maxDistance = 60;
+controls.minDistance = 15;
+controls.maxDistance = 65;
 controls.maxPolarAngle = 1.42;
 controls.update();
 
@@ -959,6 +1011,7 @@ void main() {
   vec2 cn = (projectionMatrix * viewMatrix * vec4(wn, 0.0)).xy * uRes;
   float l = length(cn);
   if (l > 1e-6) clip.xy += (cn / l) * (uWidth * 2.0 / uRes) * clip.w;
+  clip.z += 0.0005 * clip.w;
   gl_Position = clip;
 }`;
 const outlineFrag = /* glsl */`
@@ -1020,13 +1073,14 @@ function syncBalls() {
 }
 
 // ------------------------------------------------------------------ cages: outlines, cracks, light tint
-const tintMat = new THREE.MeshBasicMaterial({
-  color: PAL.tint, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.BackSide,
-  // Stencil: each pixel is tinted at most once, so overlapping panels never stack into darker patches.
+// Stencil: each pixel is tinted at most once, so overlapping panels never stack into darker patches.
+// Inner cage renders first with slightly stronger tint so nested depth reads cleanly through gaps.
+const tintMats = [0.15, 0.10, 0.06].map(opacity => new THREE.MeshBasicMaterial({
+  color: PAL.tint, transparent: true, opacity, depthWrite: false, side: THREE.BackSide,
   stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc,
   stencilZPass: THREE.ReplaceStencilOp, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp,
   polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
-});
+}));
 const lineMats = [];
 function lineMat(width) {
   const m = new LineMaterial({ color: PAL.ink, linewidth: width, worldUnits: false });
@@ -1056,8 +1110,8 @@ const cageViews = sim.cages.map((c, ci) => {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
-    const mesh = new THREE.Mesh(g, tintMat);
-    mesh.renderOrder = 10;
+    const mesh = new THREE.Mesh(g, tintMats[ci]);
+    mesh.renderOrder = 10 + ci;
     group.add(mesh);
     tints.push(mesh);
   }
@@ -1151,7 +1205,7 @@ function syncShards() {
 }
 
 // ------------------------------------------------------------------ flat floor shadow (projected hull of the outer cage)
-const FLOOR_Y = -(sim.cages[2].bound + 1.3);
+const FLOOR_Y = -(sim.cages[2].bound + 0.95);
 const shadowGeo = new THREE.BufferGeometry();
 shadowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12 * 3 * 3), 3));
 const shadowMesh = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({ color: PAL.shadow, side: THREE.DoubleSide, depthWrite: false }));
@@ -1182,7 +1236,7 @@ function syncShadow() {
 }
 
 // ------------------------------------------------------------------ cartoon pop marks (billboarded strokes)
-const POP_N = 64, POP_LIFE = 0.26;
+const POP_N = 64, POP_LIFE = 0.20;
 const popGeo = new THREE.InstancedBufferGeometry();
 {
   const pos = [], STROKES = 7;
@@ -1228,11 +1282,23 @@ const popMesh = new THREE.Mesh(popGeo, popMat);
 popMesh.frustumCulled = false;
 scene.add(popMesh);
 let popCursor = 0;
+const popMeta = Array.from({ length: POP_N }, () => ({ x: 0, y: 0, z: 0, t: -100 }));
 const _toCam = new THREE.Vector3();
+function popNearby(x, y, z, now, minDist) {
+  const d2 = minDist * minDist;
+  for (let i = 0; i < POP_N; i++) {
+    const m = popMeta[i];
+    if (now - m.t >= POP_LIFE) continue;
+    const dx = m.x - x, dy = m.y - y, dz = m.z - z;
+    if (dx * dx + dy * dy + dz * dz < d2) return true;
+  }
+  return false;
+}
 function spawnPop(x, y, z, size, now) {
   _toCam.set(camera.position.x - x, camera.position.y - y, camera.position.z - z).normalize().multiplyScalar(0.25);
   const c = popGeo.attributes.iCenter, p = popGeo.attributes.iParams, i = popCursor;
   popCursor = (popCursor + 1) % POP_N;
+  const m = popMeta[i]; m.x = x; m.y = y; m.z = z; m.t = now;
   c.setXYZ(i, x + _toCam.x, y + _toCam.y, z + _toCam.z);
   p.setXYZW(i, now, size, Math.random() * 6.283, 0);
   c.needsUpdate = true; p.needsUpdate = true;
@@ -1311,7 +1377,7 @@ const audio = {
     src.onended = () => { src.disconnect(); bp.disconnect(); g.disconnect(); };
     const th = ctx.createOscillator(), tg = ctx.createGain();
     th.frequency.setValueAtTime(150, t); th.frequency.exponentialRampToValueAtTime(65, t + 0.14);
-    tg.gain.setValueAtTime(0.1 * big, t); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    tg.gain.setValueAtTime(0, t); tg.gain.linearRampToValueAtTime(0.1 * big, t + 0.003); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     th.connect(tg); tg.connect(dest); th.start(t); th.stop(t + 0.22);
     th.onended = () => { th.disconnect(); tg.disconnect(); };
     for (let k = 0; k < 6; k++) {
@@ -1326,7 +1392,14 @@ const audio = {
 // ------------------------------------------------------------------ events -> sound + pops
 const _ndc = new THREE.Vector3();
 const lastSound = new Float64Array(MAXB), lastPop = new Float64Array(MAXB);
+let lastNormalPop = -1;
 const evOrder = [];
+function clearPops() {
+  popGeo.attributes.iParams.array.fill(-100);
+  popGeo.attributes.iParams.needsUpdate = true;
+  for (let i = 0; i < POP_N; i++) popMeta[i].t = -100;
+  lastSound.fill(0); lastPop.fill(0); lastNormalPop = -1;
+}
 function panOf(x, y, z) { _ndc.set(x, y, z).project(camera); return _ndc.x * 0.8; }
 function handleEvents(now) {
   const ev = sim.ev, n = sim.state.evCount;
@@ -1344,21 +1417,24 @@ function handleEvents(now) {
         sounds++;
       }
     }
-    if (pops < 2 && sp > 2.2 && bi >= 0 && now - lastPop[bi] > 0.2) {
-      spawnPop(x, y, z, 0.22 + r * 1.1 + Math.min(0.25, sp * 0.03), now);
-      lastPop[bi] = now; pops++;
+    if (pops < 1 && sp > 3.0 && bi >= 0 && now - lastNormalPop > 0.06 && now - lastPop[bi] > 0.25 && !popNearby(x, y, z, now, 0.85)) {
+      spawnPop(x, y, z, 0.15 + r * 0.55, now);
+      lastPop[bi] = now; lastNormalPop = now; pops++;
     }
-    if (sounds >= 4 && pops >= 2) break;
+    if (sounds >= 4 && pops >= 1) break;
   }
   sim.state.evCount = 0;
   let cracks = 0;
   for (const c of sim.crackEvents) {
-    if (cracks++ < 2) { audio.tick(panOf(c.x, c.y, c.z), Math.min(1, c.inc * 4)); spawnPop(c.x, c.y, c.z, 0.35, now); }
+    if (cracks++ < 2) {
+      audio.tick(panOf(c.x, c.y, c.z), Math.min(1, c.inc * 4));
+      if (!popNearby(c.x, c.y, c.z, now, 0.6)) spawnPop(c.x, c.y, c.z, 0.26, now);
+    }
   }
   sim.crackEvents.length = 0;
   for (const b of sim.breaks) {
     audio.shatter(panOf(b.x, b.y, b.z), b.cage === 0 ? 0.8 : 1);
-    spawnPop(b.x, b.y, b.z, b.cage === 0 ? 0.9 : 1.3, now);
+    spawnPop(b.x, b.y, b.z, b.cage === 0 ? 0.65 : 0.95, now);
   }
   sim.breaks.length = 0;
 }
@@ -1374,13 +1450,34 @@ function bindRange(id, outId, fmt, apply) {
 bindRange('gravity', 'gravityOut', v => v.toFixed(1), v => { sim.params.gravity = v; });
 bindRange('spin', 'spinOut', v => v.toFixed(2).replace(/0$/, '') + '×', v => { sim.params.spin = v; });
 bindRange('bounce', 'bounceOut', v => v.toFixed(2), v => { sim.params.restitution = v; });
-bindRange('maxBalls', 'maxOut', v => String(v | 0), v => { sim.params.maxBalls = v | 0; });
+const maxBallsEl = $('maxBalls'), maxOutEl = $('maxOut');
+let draggingBalls = false;
+maxBallsEl.addEventListener('pointerdown', () => { draggingBalls = true; });
+window.addEventListener('pointerup', () => { draggingBalls = false; });
+maxBallsEl.addEventListener('blur', () => { draggingBalls = false; });
+maxBallsEl.addEventListener('input', () => {
+  const target = parseInt(maxBallsEl.value, 10);
+  if (target < sim.state.count) {
+    sim.state.count = target;
+    sim.params.maxBalls = target;
+    sim.state.colorsDirty = true;
+  } else if (target > sim.state.count) {
+    sim.params.maxBalls = target === 300 ? 300 : Math.max(sim.params.maxBalls, target);
+    while (sim.state.count < target && sim.spawnBall() !== -1) {}
+  }
+  maxOutEl.textContent = String(sim.state.count);
+});
 $('slow').addEventListener('change', e => { slow = e.target.checked; });
 $('sound').addEventListener('change', e => {
   audio.enabled = e.target.checked;
   if (audio.enabled) audio.init(); else if (audio.ctx) audio.ctx.suspend();
 });
-$('reset').addEventListener('click', () => sim.reset());
+$('reset').addEventListener('click', () => {
+  sim.reset();
+  clearPops();
+  maxBallsEl.value = String(sim.state.count);
+  maxOutEl.textContent = String(sim.state.count);
+});
 window.addEventListener('keydown', e => {
   if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey) {
     for (let k = 0; k < 10 && sim.state.count < sim.params.maxBalls; k++) sim.spawnBall();
@@ -1423,6 +1520,8 @@ function frame(nowMs) {
   if (shownCount !== sim.state.count || shownMax !== sim.params.maxBalls) {
     shownCount = sim.state.count; shownMax = sim.params.maxBalls;
     countEl.textContent = shownCount + ' / ' + shownMax + ' balls';
+    if (!draggingBalls) maxBallsEl.value = String(shownCount);
+    maxOutEl.textContent = String(shownCount);
   }
 }
 requestAnimationFrame(frame);
